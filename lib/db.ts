@@ -40,6 +40,11 @@ export async function listPending(): Promise<SavedVisit[]> {
   return rows.filter((visit) => !visit.synced)
 }
 
+export async function clearLocalVisits(): Promise<void> {
+  const db = await open()
+  await db.visits.clear()
+}
+
 export async function markSynced(ids: string[]): Promise<void> {
   if (ids.length === 0) return
   const db = await open()

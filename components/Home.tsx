@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { listPending, listToday, markSynced, saveVisit } from "@/lib/db"
+import { clearLocalVisits, listPending, listToday, markSynced, saveVisit } from "@/lib/db"
 import { extractWithRules } from "@/lib/extract/rules"
 import { DEMO_VILLAGE, DEMO_WORKER, HOUSEHOLDS, householdById, householdLabel } from "@/lib/households"
 import { DANGER_SIGNS, REFER_TO_PHC } from "@/lib/risk"
@@ -39,13 +39,14 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const stopRef = useRef<(() => void) | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const revision = useRef(0)
+  const pauseSync = useRef(false)
 
   useEffect(() => {
     listToday().then(setVisits).catch(() => setError("Could not open the visit store on this phone."))
     let stop = false
     let syncing = false
     async function syncNow() {
-      if (stop || syncing) return
+      if (stop || syncing || pauseSync.current) return
       const seen = revision.current
       setOnline(navigator.onLine)
       if (!navigator.onLine) {
@@ -146,6 +147,31 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
     setExtractor("")
     setSavedNote(`Saved ${current.household_name} on this phone. Not synced.`)
     stopSpeaking()
+  }
+
+  async function resetDemo() {
+    pauseSync.current = true
+    revision.current += 1
+    setError("")
+    try {
+      await clearLocalVisits()
+      setVisits([])
+      setPending(0)
+      setCard(null)
+      setUtterances([])
+      setDraft(SAMPLE)
+      setExtractor("")
+      if (navigator.onLine) {
+        await fetch("/api/demo/reset", { method: "POST" })
+        await new Promise((resolve) => window.setTimeout(resolve, 400))
+        await fetch("/api/demo/reset", { method: "POST" })
+      }
+      setSavedNote("Demo data reset.")
+    } catch {
+      setSavedNote("Demo data reset on this phone.")
+    } finally {
+      pauseSync.current = false
+    }
   }
 
   async function runTranscript(text: string, currentCard: VisitCard | null, lines: string[]) {
@@ -412,6 +438,11 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
             </li>
           ))}
         </ul>
+        <div className="row">
+          <button type="button" className="ghost" id="reset-demo" onClick={() => void resetDemo()}>
+            Reset demo data
+          </button>
+        </div>
       </section>
     </main>
   )

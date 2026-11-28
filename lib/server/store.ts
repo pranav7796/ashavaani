@@ -67,6 +67,10 @@ export function upsertVisits(visits: SavedVisit[]): string[] {
   return ids
 }
 
+export function deleteAllVisits(): void {
+  db().prepare("DELETE FROM visits").run()
+}
+
 export function listSyncedToday(): StoredVisit[] {
   const start = new Date()
   start.setHours(0, 0, 0, 0)
