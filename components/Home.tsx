@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { formatComplaints } from "@/lib/complaints"
 import { listPending, listToday, markSynced, saveVisit } from "@/lib/db"
 import { extractWithRules } from "@/lib/extract/rules"
 import { fhirBundle } from "@/lib/fhir"
@@ -196,8 +197,10 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       return
     }
     const nextHouseholdId = householdOverride ?? intent.householdId ?? householdId
-    if (intent.householdId) setHouseholdId(intent.householdId)
+    if (nextHouseholdId !== householdId) setHouseholdId(nextHouseholdId)
     const household = householdById(nextHouseholdId)
+    const previous = currentCard && currentCard.household_id === nextHouseholdId ? currentCard : null
+    const priorLines = previous ? lines : []
     if (!household) {
       setError("Pick a household first.")
       return
@@ -213,7 +216,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           const response = await fetch("/api/extract", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ transcript: clean, household_id: nextHouseholdId, previous: currentCard }),
+            body: JSON.stringify({ transcript: clean, household_id: nextHouseholdId, previous }),
             signal: AbortSignal.timeout(4000),
           })
           const data = (await response.json()) as { message?: string; extractor?: string; card?: VisitCard }
@@ -226,12 +229,12 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
         }
       }
       if (!nextCard) {
-        nextCard = extractWithRules({ transcript: clean, household, previous: currentCard })
+        nextCard = extractWithRules({ transcript: clean, household, previous })
         nextExtractor = "rules"
       }
       setCard(nextCard)
       setExtractor(nextExtractor)
-      setUtterances([...lines, clean])
+      setUtterances([...priorLines, clean])
       if (navigator.onLine) void speak(nextCard.readback, nextCard.language)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not read that")
@@ -457,7 +460,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           <label htmlFor="field-week">Pregnancy week</label>
           <input id="field-week" inputMode="numeric" value={fields.pregnancy_week ?? ""} onChange={(event) => editCard({ pregnancy_week: event.target.value === "" ? null : Number(event.target.value) })} />
           <label htmlFor="field-complaints">Complaints</label>
-          <input id="field-complaints" value={(fields.complaints ?? []).join(", ")} onChange={(event) => editCard({ complaints: event.target.value.split(",").map((item) => item.trim()).filter(Boolean) })} />
+          <input id="field-complaints" value={formatComplaints(fields.complaints)} onChange={(event) => editCard({ complaints: event.target.value.split(",").map((item) => item.trim()).filter(Boolean) })} />
           <label htmlFor="field-vaccines">Vaccines</label>
           <input id="field-vaccines" value={(fields.vaccines_given ?? []).join(", ")} onChange={(event) => editCard({ vaccines_given: event.target.value.split(",").map((item) => item.trim()).filter(Boolean) })} />
           <label htmlFor="field-tb">TB doses missed</label>

@@ -44,7 +44,8 @@ export default function SupervisorPage() {
                   {" · "}
                   {new Date(visit.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
                 </div>
-                {reasons.length > 0 ? <div className="meta">{reasons.join(" · ")}</div> : null}
+                {visit.complaints ? <div className="meta">{visit.complaints}</div> : null}
+                {reasons.length > 0 ? <div className="meta">{reasons.join(", ")}</div> : null}
               </li>
             )
           })}

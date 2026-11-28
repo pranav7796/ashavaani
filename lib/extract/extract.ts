@@ -16,17 +16,20 @@ export async function extractVisit(input: {
   household: Household
   previous?: VisitCard | null
 }): Promise<ExtractResult> {
-  if (input.previous && isConfirmation(input.transcript)) {
-    return { extractor: "rules", llm_fallback: false, confirmed: true, card: input.previous }
+  const previous =
+    input.previous && input.previous.household_id === input.household.id ? input.previous : null
+  const scoped = { ...input, previous }
+  if (previous && isConfirmation(input.transcript)) {
+    return { extractor: "rules", llm_fallback: false, confirmed: true, card: previous }
   }
   if (llmConfigured()) {
     try {
-      const card = await extractWithLlm(input)
+      const card = await extractWithLlm(scoped)
       return { extractor: "llm", llm_fallback: false, confirmed: false, card }
     } catch {
-      const card = extractWithRules(input)
+      const card = extractWithRules(scoped)
       return { extractor: "rules", llm_fallback: true, confirmed: false, card }
     }
   }
-  return { extractor: "rules", llm_fallback: false, confirmed: false, card: extractWithRules(input) }
+  return { extractor: "rules", llm_fallback: false, confirmed: false, card: extractWithRules(scoped) }
 }

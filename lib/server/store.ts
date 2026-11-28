@@ -1,5 +1,6 @@
 import fs from "node:fs"
 import path from "node:path"
+import { formatComplaints } from "../complaints"
 import type { SavedVisit } from "../types"
 
 export type StoredVisit = {
@@ -10,6 +11,7 @@ export type StoredVisit = {
   high_risk: number
   risk_message: string
   reasons: string
+  complaints: string
 }
 
 type Statement = {
@@ -77,6 +79,7 @@ function rowFrom(visit: SavedVisit): StoredVisit {
     high_risk: visit.high_risk?.flag ? 1 : 0,
     risk_message: visit.high_risk?.message || "",
     reasons: JSON.stringify(reasons),
+    complaints: formatComplaints(visit.fields.complaints),
   }
 }
 
@@ -138,10 +141,21 @@ export function listSyncedToday(): StoredVisit[] {
       .filter((visit) => visit.created_at >= from)
       .sort((a, b) => b.high_risk - a.high_risk || (a.created_at < b.created_at ? 1 : -1))
   }
-  return database!.prepare(
-    `SELECT id, created_at, household_name, worker, high_risk, risk_message, reasons
+  const rows = database!.prepare(
+    `SELECT id, created_at, household_name, worker, high_risk, risk_message, reasons, payload
      FROM visits
      WHERE created_at >= ?
      ORDER BY high_risk DESC, created_at DESC`,
-  ).all(from)
+  ).all(from) as Array<StoredVisit & { payload?: string; complaints?: string }>
+  return rows.map((row) => {
+    let complaints = ""
+    if (row.payload) {
+      try {
+        complaints = formatComplaints(JSON.parse(row.payload).fields?.complaints)
+      } catch {
+        complaints = ""
+      }
+    }
+    return { ...row, complaints }
+  })
 }

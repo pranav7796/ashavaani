@@ -1,3 +1,4 @@
+import { complaintItems, formatComplaints } from "./complaints"
 import { assessRisk } from "./risk"
 import type { Household, SpeechLanguage, VisitCard, VisitFields, VisitType } from "./types"
 
@@ -80,10 +81,11 @@ function factsFor(language: SpeechLanguage, fields: VisitFields): string[] {
   if (fields.iron_tablets === false) {
     facts.push(language === "hi" ? "iron tablets nahi di" : language === "kn" ? "iron tablet illa" : "iron tablets not given")
   }
-  if (fields.complaints.length > 0) {
+  const complaints = complaintItems(fields.complaints)
+  if (complaints.length > 0) {
     const map = language === "hi" ? COMPLAINT_HI : language === "kn" ? COMPLAINT_KN : null
-    const names = fields.complaints.map((item) => map?.[item] ?? item)
-    facts.push(`shikayat: ${names.join(", ")}`)
+    const names = complaints.map((item) => map?.[item] ?? item)
+    facts.push(`shikayat: ${formatComplaints(names)}`)
   }
   if ((fields.vaccines_given ?? []).length > 0) facts.push(`vaccine: ${fields.vaccines_given.join(", ")}`)
   if (fields.tb_doses_missed != null) facts.push(`${fields.tb_doses_missed} doses missed`)

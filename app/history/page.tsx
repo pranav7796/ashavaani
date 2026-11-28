@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { formatComplaints } from "@/lib/complaints"
 import { listVisits } from "@/lib/db"
 import { HOUSEHOLDS, householdById } from "@/lib/households"
 import { REFER_TO_PHC } from "@/lib/risk"
@@ -55,6 +56,7 @@ export default function HistoryPage() {
                 {visit.visit_type}
                 {" · "}
                 {visit.fields.bp_systolic != null ? `BP ${visit.fields.bp_systolic}/${visit.fields.bp_diastolic}` : "no BP"}
+                {formatComplaints(visit.fields.complaints) ? ` · ${formatComplaints(visit.fields.complaints)}` : ""}
               </div>
             </li>
           ))}
