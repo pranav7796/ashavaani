@@ -1,0 +1,67 @@
+import type { BrowserListen } from "./types"
+
+type Recognition = {
+  lang: string
+  interimResults: boolean
+  maxAlternatives: number
+  continuous: boolean
+  start: () => void
+  stop: () => void
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
+  onerror: ((event: { error?: string }) => void) | null
+  onend: (() => void) | null
+}
+
+function RecognitionCtor(): (new () => Recognition) | null {
+  if (typeof window === "undefined") return null
+  const host = window as Window & {
+    SpeechRecognition?: new () => Recognition
+    webkitSpeechRecognition?: new () => Recognition
+  }
+  return host.SpeechRecognition ?? host.webkitSpeechRecognition ?? null
+}
+
+export function browserSttSupported(): boolean {
+  return RecognitionCtor() != null
+}
+
+export function listenInBrowser(language: "hi-IN" | "kn-IN"): BrowserListen {
+  const Ctor = RecognitionCtor()
+  if (!Ctor) {
+    return {
+      stop: () => undefined,
+      done: Promise.reject(new Error("This browser has no speech recognition. Type the transcript instead.")),
+    }
+  }
+  const recognition = new Ctor()
+  recognition.lang = language
+  recognition.interimResults = false
+  recognition.maxAlternatives = 1
+  recognition.continuous = false
+  let settled = false
+  const done = new Promise<string>((resolve, reject) => {
+    recognition.onresult = (event) => {
+      settled = true
+      resolve(event.results[0]?.[0]?.transcript ?? "")
+    }
+    recognition.onerror = (event) => {
+      settled = true
+      reject(new Error(event.error || "Speech recognition failed"))
+    }
+    recognition.onend = () => {
+      if (!settled) reject(new Error("No speech heard. Type the transcript instead."))
+    }
+  })
+  recognition.start()
+  return { stop: () => recognition.stop(), done }
+}
+
+export function speakInBrowser(text: string, language: "hi-IN" | "kn-IN"): void {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return
+  window.speechSynthesis.cancel()
+  const utterance = new SpeechSynthesisUtterance(text)
+  utterance.lang = language
+  const voice = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith(language.slice(0, 2)))
+  if (voice) utterance.voice = voice
+  window.speechSynthesis.speak(utterance)
+}
