@@ -14,6 +14,9 @@ export default function SupervisorPage() {
         <p>Today&apos;s synced visits · {DEMO_VILLAGE}</p>
       </header>
       <div className="banner">DEMO DATA — fictional households, not real patients. No Aadhaar.</div>
+      {process.env["VERCEL"] ? (
+        <div className="notice">Live demo: server sync data may reset. Run with Docker for persistence.</div>
+      ) : null}
       <p className="fine" style={{ marginTop: 14 }}>
         <a href="/">Back to the register</a>
       </p>

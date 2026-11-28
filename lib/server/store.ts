@@ -1,6 +1,5 @@
 import fs from "node:fs"
 import path from "node:path"
-import { DatabaseSync } from "node:sqlite"
 import type { SavedVisit } from "../types"
 
 export type StoredVisit = {
@@ -13,31 +12,85 @@ export type StoredVisit = {
   reasons: string
 }
 
-let database: DatabaseSync | null = null
+type Statement = {
+  run(...args: (string | number | null)[]): unknown
+  all(...args: (string | number | null)[]): StoredVisit[]
+}
 
-function db(): DatabaseSync {
-  if (database) return database
-  const file = process.env.DATABASE_PATH?.trim() || path.join(process.cwd(), "data", "ashavaani.sqlite")
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  const next = new DatabaseSync(file)
-  next.exec(`
-    CREATE TABLE IF NOT EXISTS visits (
-      id TEXT PRIMARY KEY,
-      created_at TEXT NOT NULL,
-      household_name TEXT NOT NULL,
-      worker TEXT NOT NULL,
-      high_risk INTEGER NOT NULL,
-      risk_message TEXT NOT NULL,
-      reasons TEXT NOT NULL,
-      payload TEXT NOT NULL
-    )
-  `)
-  database = next
-  return next
+type SqliteDb = {
+  exec(sql: string): void
+  prepare(sql: string): Statement
+}
+
+let database: SqliteDb | null = null
+let memory: Map<string, StoredVisit> | null = null
+
+function onVercel(): boolean {
+  return Boolean(process.env["VERCEL"])
+}
+
+function databaseFile(): string {
+  if (onVercel()) return "/tmp/ashavaani.db"
+  return process.env.DATABASE_PATH?.trim() || path.join(process.cwd(), "data", "ashavaani.sqlite")
+}
+
+/** node:sqlite when the runtime has it. Memory when that module cannot load. */
+function openSqlite(): SqliteDb | null {
+  try {
+    const { createRequire } = require("node:module") as typeof import("node:module")
+    const load = createRequire(path.join(process.cwd(), "package.json"))
+    const sqlite = load("node:sqlite") as { DatabaseSync: new (file: string) => SqliteDb }
+    const file = databaseFile()
+    if (!onVercel()) fs.mkdirSync(path.dirname(file), { recursive: true })
+    const next = new sqlite.DatabaseSync(file)
+    next.exec(`
+      CREATE TABLE IF NOT EXISTS visits (
+        id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        household_name TEXT NOT NULL,
+        worker TEXT NOT NULL,
+        high_risk INTEGER NOT NULL,
+        risk_message TEXT NOT NULL,
+        reasons TEXT NOT NULL,
+        payload TEXT NOT NULL
+      )
+    `)
+    return next
+  } catch {
+    return null
+  }
+}
+
+function ready(): void {
+  if (database || memory) return
+  database = openSqlite()
+  if (!database) memory = new Map()
+}
+
+function rowFrom(visit: SavedVisit): StoredVisit {
+  const reasons = Array.isArray(visit.high_risk?.reasons) ? visit.high_risk.reasons : []
+  return {
+    id: visit.id,
+    created_at: visit.created_at,
+    household_name: visit.household_name,
+    worker: visit.worker || "Demo ASHA",
+    high_risk: visit.high_risk?.flag ? 1 : 0,
+    risk_message: visit.high_risk?.message || "",
+    reasons: JSON.stringify(reasons),
+  }
 }
 
 export function upsertVisits(visits: SavedVisit[]): string[] {
-  const statement = db().prepare(`
+  ready()
+  const ids: string[] = []
+  if (memory) {
+    for (const visit of visits) {
+      memory.set(visit.id, rowFrom(visit))
+      ids.push(visit.id)
+    }
+    return ids
+  }
+  const statement = database!.prepare(`
     INSERT INTO visits (id, created_at, household_name, worker, high_risk, risk_message, reasons, payload)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
@@ -49,17 +102,16 @@ export function upsertVisits(visits: SavedVisit[]): string[] {
       reasons = excluded.reasons,
       payload = excluded.payload
   `)
-  const ids: string[] = []
   for (const visit of visits) {
-    const reasons = Array.isArray(visit.high_risk?.reasons) ? visit.high_risk.reasons : []
+    const row = rowFrom(visit)
     statement.run(
-      visit.id,
-      visit.created_at,
-      visit.household_name,
-      visit.worker || "Demo ASHA",
-      visit.high_risk?.flag ? 1 : 0,
-      visit.high_risk?.message || "",
-      JSON.stringify(reasons),
+      row.id,
+      row.created_at,
+      row.household_name,
+      row.worker,
+      row.high_risk,
+      row.risk_message,
+      row.reasons,
       JSON.stringify(visit),
     )
     ids.push(visit.id)
@@ -68,18 +120,28 @@ export function upsertVisits(visits: SavedVisit[]): string[] {
 }
 
 export function deleteAllVisits(): void {
-  db().prepare("DELETE FROM visits").run()
+  ready()
+  if (memory) {
+    memory.clear()
+    return
+  }
+  database!.prepare("DELETE FROM visits").run()
 }
 
 export function listSyncedToday(): StoredVisit[] {
+  ready()
   const start = new Date()
   start.setHours(0, 0, 0, 0)
-  return db()
-    .prepare(
-      `SELECT id, created_at, household_name, worker, high_risk, risk_message, reasons
-       FROM visits
-       WHERE created_at >= ?
-       ORDER BY high_risk DESC, created_at DESC`,
-    )
-    .all(start.toISOString()) as StoredVisit[]
+  const from = start.toISOString()
+  if (memory) {
+    return [...memory.values()]
+      .filter((visit) => visit.created_at >= from)
+      .sort((a, b) => b.high_risk - a.high_risk || (a.created_at < b.created_at ? 1 : -1))
+  }
+  return database!.prepare(
+    `SELECT id, created_at, household_name, worker, high_risk, risk_message, reasons
+     FROM visits
+     WHERE created_at >= ?
+     ORDER BY high_risk DESC, created_at DESC`,
+  ).all(from)
 }
