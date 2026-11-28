@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { listToday, saveVisit } from "@/lib/db"
-import { DEMO_VILLAGE, HOUSEHOLDS, householdById, householdLabel } from "@/lib/households"
+import { listPending, listToday, markSynced, saveVisit } from "@/lib/db"
+import { extractWithRules } from "@/lib/extract/rules"
+import { DEMO_VILLAGE, DEMO_WORKER, HOUSEHOLDS, householdById, householdLabel } from "@/lib/households"
 import { DANGER_SIGNS, REFER_TO_PHC } from "@/lib/risk"
 import { isConfirmation } from "@/lib/speech-text"
 import type { SavedVisit, SpeechLanguage, VisitCard, VisitFields } from "@/lib/types"
@@ -33,13 +34,65 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [savedNote, setSavedNote] = useState("")
+  const [pending, setPending] = useState(0)
+  const [online, setOnline] = useState(true)
   const stopRef = useRef<(() => void) | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const revision = useRef(0)
 
   useEffect(() => {
     listToday().then(setVisits).catch(() => setError("Could not open the visit store on this phone."))
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => undefined)
+    let stop = false
+    let syncing = false
+    async function syncNow() {
+      if (stop || syncing) return
+      const seen = revision.current
+      setOnline(navigator.onLine)
+      if (!navigator.onLine) {
+        const waiting = await listPending().catch(() => [])
+        if (!stop && revision.current === seen) setPending(waiting.length)
+        return
+      }
+      syncing = true
+      try {
+        const waiting = await listPending()
+        if (waiting.length === 0) {
+          if (!stop && revision.current === seen) setPending(0)
+          return
+        }
+        const response = await fetch("/api/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ visits: waiting }),
+          signal: AbortSignal.timeout(8000),
+        })
+        if (!response.ok) return
+        const data = (await response.json()) as { ids?: string[] }
+        await markSynced(data.ids ?? [])
+        if (stop || revision.current !== seen) return
+        setPending((await listPending()).length)
+        setVisits(await listToday())
+      } catch {
+        const waiting = await listPending().catch(() => [])
+        if (!stop && revision.current === seen) setPending(waiting.length)
+      } finally {
+        syncing = false
+      }
+    }
+    void syncNow()
+    const onOnline = () => {
+      setOnline(true)
+      void syncNow()
+    }
+    const onOffline = () => setOnline(false)
+    window.addEventListener("online", onOnline)
+    window.addEventListener("offline", onOffline)
+    const timer = window.setInterval(() => void syncNow(), 5000)
+    return () => {
+      stop = true
+      window.removeEventListener("online", onOnline)
+      window.removeEventListener("offline", onOffline)
+      window.clearInterval(timer)
     }
   }, [])
 
@@ -81,9 +134,12 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       created_at: new Date().toISOString(),
       synced: false,
       transcript: lines.join(" | "),
+      worker: DEMO_WORKER,
     }
     await saveVisit(row)
+    revision.current += 1
     setVisits((currentVisits) => [row, ...currentVisits])
+    setPending((await listPending()).length)
     setCard(null)
     setUtterances([])
     setDraft("")
@@ -106,22 +162,42 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       await save(currentCard, [...lines, clean])
       return
     }
+    const household = householdById(householdId)
+    if (!household) {
+      setError("Pick a household first.")
+      return
+    }
     setBusy(true)
     setError("")
     setSavedNote("")
     try {
-      const response = await fetch("/api/extract", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transcript: clean, household_id: householdId, previous: currentCard }),
-      })
-      const data = (await response.json()) as { message?: string; extractor?: string; card?: VisitCard }
-      if (!response.ok || !data.card) throw new Error(data.message || "Could not read that")
-      const nextLines = [...lines, clean]
-      setCard(data.card)
-      setExtractor(data.extractor || "rules")
-      setUtterances(nextLines)
-      void speak(data.card.readback, data.card.language)
+      let nextCard: VisitCard | null = null
+      let nextExtractor = "rules"
+      if (navigator.onLine) {
+        try {
+          const response = await fetch("/api/extract", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ transcript: clean, household_id: householdId, previous: currentCard }),
+            signal: AbortSignal.timeout(4000),
+          })
+          const data = (await response.json()) as { message?: string; extractor?: string; card?: VisitCard }
+          if (response.ok && data.card) {
+            nextCard = data.card
+            nextExtractor = data.extractor || "rules"
+          }
+        } catch {
+          nextCard = null
+        }
+      }
+      if (!nextCard) {
+        nextCard = extractWithRules({ transcript: clean, household, previous: currentCard })
+        nextExtractor = "rules"
+      }
+      setCard(nextCard)
+      setExtractor(nextExtractor)
+      setUtterances([...lines, clean])
+      if (navigator.onLine) void speak(nextCard.readback, nextCard.language)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not read that")
     } finally {
@@ -133,6 +209,10 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
     if (stopRef.current) {
       stopRef.current()
       stopRef.current = null
+      return
+    }
+    if (!navigator.onLine) {
+      setError("Speech needs a network. Type the visit instead.")
       return
     }
     setError("")
@@ -175,13 +255,20 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   return (
     <main className="app">
       <header className="top">
-        <h1>AshaVaani</h1>
+        <div className="title-row">
+          <h1>AshaVaani</h1>
+          {pending > 0 ? <span className="badge" id="pending-sync">{pending} pending</span> : null}
+        </div>
         <p>Voice field register for ASHA / ANM · {DEMO_VILLAGE}</p>
+        <p><a href="/supervisor">Supervisor view</a></p>
       </header>
 
       <div className="banner">DEMO DATA — fictional households, not real patients. No Aadhaar.</div>
       {gnaniConfigured ? null : (
-        <div className="notice">Gnani key not set, using browser voice</div>
+        <div className="notice">Gnani key not set, using browser voice. Speech needs a network. Typing works offline.</div>
+      )}
+      {online ? null : (
+        <div className="notice" id="offline-note">You are offline. Typing and the on-phone parser still work. Speech needs a network.</div>
       )}
       {error ? <div className="error">{error}</div> : null}
       {savedNote ? <div className="saved">{savedNote}</div> : null}
@@ -230,11 +317,13 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           </button>
         </div>
         <div className="row">
-          <button type="button" className={listening ? "mic live" : "mic"} onClick={() => void onMic()} disabled={busy}>
+          <button type="button" className={listening ? "mic live" : "mic"} onClick={() => void onMic()} disabled={busy || !online}>
             {listening ? "Stop" : "Tap to speak"}
           </button>
         </div>
-        <p className="fine">{listening ? "Listening… up to 30 seconds." : "Or type the visit. The demo works with no microphone."}</p>
+        <p className="fine" id="speech-note">
+          {listening ? "Listening… up to 30 seconds." : "Speech needs a network. Typing works offline, with no microphone."}
+        </p>
         <form
           onSubmit={(event) => {
             event.preventDefault()

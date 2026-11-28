@@ -9,3 +9,9 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      DATABASE_PATH: /data/ashavaani.sqlite
+    volumes:
+      - ashavaani-data:/data
+
+volumes:
+  ashavaani-data:

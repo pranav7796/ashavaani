@@ -33,3 +33,15 @@ export async function listToday(): Promise<SavedVisit[]> {
   rows.sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
   return rows
 }
+
+export async function listPending(): Promise<SavedVisit[]> {
+  const db = await open()
+  const rows = await db.visits.toArray()
+  return rows.filter((visit) => !visit.synced)
+}
+
+export async function markSynced(ids: string[]): Promise<void> {
+  if (ids.length === 0) return
+  const db = await open()
+  await db.visits.where("id").anyOf(ids).modify({ synced: true })
+}

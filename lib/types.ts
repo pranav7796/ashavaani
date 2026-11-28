@@ -52,4 +52,5 @@ export type SavedVisit = VisitCard & {
   created_at: string
   synced: boolean
   transcript: string
+  worker: string
 }

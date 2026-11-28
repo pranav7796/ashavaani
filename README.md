@@ -20,7 +20,11 @@ Lakshmi Bai (pregnant, 32 weeks) is selected. Type this if you have no microphon
 BP 140 by 90, weight 58 kilo, iron tablets di, pete dard hai
 ```
 
-The card should say **Refer to PHC today**. Type `weight 56 hai` to correct it. Say or type `haan` or `sahi hai`, or tap **Save visit**. The visit stays in IndexedDB on this phone with `synced: false`.
+The card should say **Refer to PHC today**. Type `weight 56 hai` to correct it. Say or type `haan` or `sahi hai`, or tap **Save visit**.
+
+The visit is stored on the phone first. A header badge counts visits that are not synced yet. When the phone is online, the app POSTs them to `/api/sync`, which upserts them by id into SQLite on the `ashavaani-data` volume. Open http://localhost:3000/supervisor for today's synced visits. High-risk visits are listed first.
+
+After one online load, the service worker keeps the register available offline. Typing still uses the on-phone parser. Speech needs a network, and the screen says so.
 
 ## Optional keys
 

@@ -1,6 +1,7 @@
 import type { Household } from "./types"
 
 export const DEMO_VILLAGE = "Demo Halli, Koppal taluk"
+export const DEMO_WORKER = "Demo ASHA"
 
 /** Fictional households for the demo. Not real patients. */
 export const HOUSEHOLDS: Household[] = [

@@ -36,11 +36,29 @@ button, input, select, textarea { font: inherit; color: inherit; }
   padding: 20px 16px 48px;
 }
 
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .top h1 {
   margin: 0;
   font-size: 2rem;
   letter-spacing: -0.03em;
 }
+
+.badge {
+  background: var(--demo-bg);
+  color: var(--demo);
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+a { color: var(--brand); font-weight: 700; }
 
 .top p { margin: 4px 0 0; color: var(--muted); }
 

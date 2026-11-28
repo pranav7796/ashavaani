@@ -1,14 +1,47 @@
-const CACHE = "ashavaani-v1"
+const CACHE = "ashavaani-v2"
+
+async function store(cache, url) {
+  const response = await fetch(url, { cache: "no-store" })
+  if (!response.ok) return
+  const headers = new Headers(response.headers)
+  headers.delete("vary")
+  const body = await response.arrayBuffer()
+  await cache.put(url, new Response(body, { status: 200, headers }))
+}
+
+async function cacheShell() {
+  const cache = await caches.open(CACHE)
+  const pages = ["/", "/supervisor"]
+  for (const page of pages) {
+    try {
+      await store(cache, page)
+    } catch {
+      /* the next online load can fill this in */
+    }
+  }
+  try {
+    const manifest = await fetch("/precache-manifest", { cache: "no-store" }).then((response) => response.json())
+    const urls = Array.isArray(manifest.urls) ? manifest.urls : []
+    await Promise.all(urls.map((url) => store(cache, url).catch(() => undefined)))
+  } catch {
+    /* shell HTML is already stored */
+  }
+  await store(cache, "/manifest.webmanifest").catch(() => undefined)
+  await store(cache, "/icon-192.png").catch(() => undefined)
+  await store(cache, "/icon-512.png").catch(() => undefined)
+}
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(["/manifest.webmanifest", "/icon-192.png", "/icon-512.png"])),
-  )
-  self.skipWaiting()
+  event.waitUntil(cacheShell().then(() => self.skipWaiting()))
 })
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim())
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  )
 })
 
 self.addEventListener("fetch", (event) => {
@@ -19,10 +52,25 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(request)
       .then((response) => {
-        const copy = response.clone()
-        caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined)
+        if (response.ok) {
+          const copy = response.clone()
+          caches.open(CACHE).then(async (cache) => {
+            const headers = new Headers(copy.headers)
+            headers.delete("vary")
+            const body = await copy.arrayBuffer()
+            await cache.put(request, new Response(body, { status: 200, headers }))
+          }).catch(() => undefined)
+        }
         return response
       })
-      .catch(() => caches.match(request).then((cached) => cached || caches.match("/"))),
+      .catch(async () => {
+        const cached = (await caches.match(request, { ignoreVary: true })) || (await caches.match(url.pathname))
+        if (cached) return cached
+        if (request.mode === "navigate") {
+          const page = await caches.match(url.pathname === "/supervisor" ? "/supervisor" : "/")
+          if (page) return page
+        }
+        return new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } })
+      }),
   )
 })
