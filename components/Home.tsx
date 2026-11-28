@@ -1,11 +1,15 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { clearLocalVisits, listPending, listToday, markSynced, saveVisit } from "@/lib/db"
+import { listPending, listToday, markSynced, saveVisit } from "@/lib/db"
 import { extractWithRules } from "@/lib/extract/rules"
+import { fhirBundle } from "@/lib/fhir"
 import { DEMO_VILLAGE, DEMO_WORKER, HOUSEHOLDS, householdById, householdLabel } from "@/lib/households"
+import { loadUiLang, saveUiLang, STRINGS, type UiLang } from "@/lib/i18n"
+import { parseIntent } from "@/lib/intent"
+import { makeCard } from "@/lib/card"
 import { DANGER_SIGNS, REFER_TO_PHC } from "@/lib/risk"
-import { isConfirmation } from "@/lib/speech-text"
+import { shareText } from "@/lib/share"
 import type { SavedVisit, SpeechLanguage, VisitCard, VisitFields } from "@/lib/types"
 import { browserSttSupported, listenInBrowser, speakInBrowser } from "@/lib/voice/browser"
 import { openWavRecorder } from "@/lib/voice/record"
@@ -18,14 +22,19 @@ function show(value: string | number | boolean | null | undefined): string {
   return String(value)
 }
 
-function voiceLang(language: SpeechLanguage): "hi-IN" | "kn-IN" {
-  return language === "kn" ? "kn-IN" : "hi-IN"
+function voiceLang(language: SpeechLanguage): string {
+  if (language === "kn") return "kn-IN"
+  if (language === "en") return "en-IN"
+  return "hi-IN"
 }
+
+const DEMO_MEENA = "BP 140 by 90, weight 58 kilo, iron tablets di, pete dard hai"
+const DEMO_RAMESH = "TB follow up, 3 doses missed, haemoptysis"
 
 export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) {
   const [householdId, setHouseholdId] = useState(HOUSEHOLDS[0]?.id ?? "")
-  const [speechLang, setSpeechLang] = useState<"hi-IN" | "kn-IN">("hi-IN")
-  const [draft, setDraft] = useState(SAMPLE)
+  const [uiLang, setUiLang] = useState<UiLang>("hi")
+  const [draft, setDraft] = useState("")
   const [utterances, setUtterances] = useState<string[]>([])
   const [card, setCard] = useState<VisitCard | null>(null)
   const [extractor, setExtractor] = useState<string>("")
@@ -40,6 +49,15 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const revision = useRef(0)
   const pauseSync = useRef(false)
+
+  useEffect(() => {
+    const stored = loadUiLang()
+    setUiLang(stored)
+    if (!window.sessionStorage.getItem("ashavaani-greeted")) {
+      window.sessionStorage.setItem("ashavaani-greeted", "1")
+      if (navigator.onLine) speakInBrowser(STRINGS[stored].greeting, stored === "kn" ? "kn-IN" : stored === "en" ? "en-IN" : "hi-IN")
+    }
+  }, [])
 
   useEffect(() => {
     listToday().then(setVisits).catch(() => setError("Could not open the visit store on this phone."))
@@ -145,50 +163,41 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
     setUtterances([])
     setDraft("")
     setExtractor("")
-    setSavedNote(`Saved ${current.household_name} on this phone. Not synced.`)
-    stopSpeaking()
+    const copy = STRINGS[uiLang]
+    setSavedNote(navigator.onLine ? copy.saved : `${copy.saved} ${copy.offlinePending}`)
+    if (navigator.onLine) void speak(copy.saved, uiLang)
+    else void speak(`${copy.saved} ${copy.offlinePending}`, uiLang)
   }
 
-  async function resetDemo() {
-    pauseSync.current = true
-    revision.current += 1
-    setError("")
-    try {
-      await clearLocalVisits()
-      setVisits([])
-      setPending(0)
-      setCard(null)
-      setUtterances([])
-      setDraft(SAMPLE)
-      setExtractor("")
-      if (navigator.onLine) {
-        await fetch("/api/demo/reset", { method: "POST" })
-        await new Promise((resolve) => window.setTimeout(resolve, 400))
-        await fetch("/api/demo/reset", { method: "POST" })
-      }
-      setSavedNote("Demo data reset.")
-    } catch {
-      setSavedNote("Demo data reset on this phone.")
-    } finally {
-      pauseSync.current = false
-    }
-  }
-
-  async function runTranscript(text: string, currentCard: VisitCard | null, lines: string[]) {
+  async function runTranscript(text: string, currentCard: VisitCard | null, lines: string[], householdOverride?: string) {
     const clean = text.trim()
     if (!clean) {
       setError("No speech heard. Type the visit below.")
       return
     }
-    if (isConfirmation(clean)) {
+    const intent = parseIntent(clean)
+    if (intent.kind === "pending") {
+      const waiting = await listPending()
+      const line = STRINGS[uiLang].pendingAnswer(waiting.length)
+      setSavedNote(line)
+      void speak(line, uiLang)
+      return
+    }
+    if (intent.kind === "replay") {
+      if (currentCard) void speak(currentCard.readback, currentCard.language)
+      return
+    }
+    if (intent.kind === "confirm") {
       if (!currentCard) {
-        setError("Say the visit first. Confirm with haan after the card is read back.")
+        setError(STRINGS[uiLang].greeting)
         return
       }
       await save(currentCard, [...lines, clean])
       return
     }
-    const household = householdById(householdId)
+    const nextHouseholdId = householdOverride ?? intent.householdId ?? householdId
+    if (intent.householdId) setHouseholdId(intent.householdId)
+    const household = householdById(nextHouseholdId)
     if (!household) {
       setError("Pick a household first.")
       return
@@ -204,7 +213,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           const response = await fetch("/api/extract", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ transcript: clean, household_id: householdId, previous: currentCard }),
+            body: JSON.stringify({ transcript: clean, household_id: nextHouseholdId, previous: currentCard }),
             signal: AbortSignal.timeout(4000),
           })
           const data = (await response.json()) as { message?: string; extractor?: string; card?: VisitCard }
@@ -252,7 +261,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
         stopRef.current = null
         const body = new FormData()
         body.append("audio", blob, "clip.wav")
-        body.append("language", speechLang === "kn-IN" ? "kn-IN,hi-IN,en-IN" : "hi-IN,kn-IN,en-IN")
+        body.append("language", uiLang === "kn" ? "kn-IN,hi-IN,en-IN" : uiLang === "en" ? "en-IN,hi-IN" : "hi-IN,kn-IN,en-IN")
         const response = await fetch("/api/stt", { method: "POST", body })
         const data = (await response.json()) as { ok?: boolean; transcript?: string; message?: string }
         if (!data.ok) throw new Error(data.message || "Speech recognition failed")
@@ -261,7 +270,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
         if (!browserSttSupported()) {
           throw new Error("This browser has no speech recognition. Type the transcript instead.")
         }
-        const session = listenInBrowser(speechLang)
+        const session = listenInBrowser(uiLang === "kn" ? "kn-IN" : uiLang === "en" ? "en-IN" : "hi-IN")
         stopRef.current = session.stop
         heard = await session.done
         stopRef.current = null
@@ -275,8 +284,51 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
     }
   }
 
+  const copy = STRINGS[uiLang]
   const household = householdById(householdId) ?? HOUSEHOLDS[0]
   const fields: VisitFields | null = card?.fields ?? null
+
+  function chooseLang(lang: UiLang) {
+    setUiLang(lang)
+    saveUiLang(lang)
+  }
+
+  function editCard(patch: Partial<VisitFields>) {
+    if (!card) return
+    const owner = householdById(card.household_id)
+    if (!owner) return
+    const nextFields: VisitFields = {
+      ...card.fields,
+      complaints: [...(card.fields.complaints ?? [])],
+      vaccines_given: [...(card.fields.vaccines_given ?? [])],
+      ...patch,
+    }
+    setCard(makeCard(owner, card.visit_type, card.language, nextFields))
+  }
+
+  async function shareVisit(visit: SavedVisit) {
+    const text = shareText(visit)
+    const nav = navigator as Navigator & { share?: (data: { text: string }) => Promise<void> }
+    if (nav.share) {
+      try {
+        await nav.share({ text })
+        return
+      } catch {
+        /* fall through to WhatsApp */
+      }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener")
+  }
+
+  function downloadFhir(visit: SavedVisit) {
+    const blob = new Blob([JSON.stringify(fhirBundle(visit), null, 2)], { type: "application/json" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `visit-${visit.id}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
 
   return (
     <main className="app">
@@ -285,34 +337,40 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           <h1>AshaVaani</h1>
           {pending > 0 ? <span className="badge" id="pending-sync">{pending} pending</span> : null}
         </div>
-        <p>Voice field register for ASHA / ANM · {DEMO_VILLAGE}</p>
-        <p><a href="/supervisor">Supervisor view</a></p>
+        <p id="greeting">{copy.greeting}</p>
+        <p>
+          <a href="/history">{copy.history}</a>
+          {" · "}
+          <a href="/settings">{copy.settings}</a>
+          {" · "}
+          <a href="/supervisor">Supervisor</a>
+        </p>
       </header>
 
-      <div className="banner">DEMO DATA — fictional households, not real patients. No Aadhaar.</div>
-      {gnaniConfigured ? null : (
-        <div className="notice">Gnani key not set, using browser voice. Speech needs a network. Typing works offline.</div>
-      )}
-      {online ? null : (
-        <div className="notice" id="offline-note">You are offline. Typing and the on-phone parser still work. Speech needs a network.</div>
-      )}
+      <div className="banner">DEMO DATA — fictional households, not real patients. No Aadhaar. {DEMO_VILLAGE}</div>
+      <div className="row" id="language-switch">
+        <button type="button" id="lang-hi" className={uiLang === "hi" ? "lang on" : "lang"} onClick={() => chooseLang("hi")}>हिंदी</button>
+        <button type="button" id="lang-kn" className={uiLang === "kn" ? "lang on" : "lang"} onClick={() => chooseLang("kn")}>ಕನ್ನಡ</button>
+        <button type="button" id="lang-en" className={uiLang === "en" ? "lang on" : "lang"} onClick={() => chooseLang("en")}>English</button>
+      </div>
+      {gnaniConfigured ? null : <div className="notice">Gnani key not set, using browser voice. {copy.speechNote}</div>}
+      {online ? null : <div className="notice" id="offline-note">{copy.offlinePending} {copy.speechNote}</div>}
       {error ? <div className="error">{error}</div> : null}
-      {savedNote ? <div className="saved">{savedNote}</div> : null}
+      {savedNote ? <div className="saved" id="saved-note">{savedNote}</div> : null}
 
       <section className="panel">
-        <h2>Danger signs</h2>
-        <p className="fine">Tick is from this checklist only. Any ticked line means {REFER_TO_PHC}.</p>
-        <ul className="checks">
+        <h2>{copy.today}</h2>
+        <ul className="checks" id="checklist">
           {DANGER_SIGNS.map((sign) => {
             const hit = card?.high_risk.reasons.includes(sign) ?? false
             return (
               <li key={sign} className={hit ? "hit" : undefined}>
-                {hit ? "●" : "○"} {sign}
+                {hit ? "●" : "○"} {copy.signs[sign] ?? sign}
               </li>
             )
           })}
         </ul>
-        <p className="fine">Not treatment advice.</p>
+        <p className="fine">{REFER_TO_PHC}</p>
       </section>
 
       <section className="panel">
@@ -335,43 +393,36 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           ))}
         </select>
         <div className="row">
-          <button type="button" className={speechLang === "hi-IN" ? "lang on" : "lang"} onClick={() => setSpeechLang("hi-IN")}>
-            Hindi hi-IN
-          </button>
-          <button type="button" className={speechLang === "kn-IN" ? "lang on" : "lang"} onClick={() => setSpeechLang("kn-IN")}>
-            Kannada kn-IN
+          <button type="button" id="mic" className={listening ? "mic live" : "mic"} onClick={() => void onMic()} disabled={busy || !online}>
+            {listening ? copy.stop : copy.mic}
           </button>
         </div>
         <div className="row">
-          <button type="button" className={listening ? "mic live" : "mic"} onClick={() => void onMic()} disabled={busy || !online}>
-            {listening ? "Stop" : "Tap to speak"}
+          <button type="button" className="ghost" id="demo-visit-1" onClick={() => { setHouseholdId("hh-meena"); setDraft(DEMO_MEENA); void runTranscript(DEMO_MEENA, null, [], "hh-meena") }}>
+            {copy.demo1}
+          </button>
+          <button type="button" className="ghost" id="demo-visit-2" onClick={() => { setHouseholdId("hh-ramesh"); setDraft(DEMO_RAMESH); void runTranscript(DEMO_RAMESH, null, [], "hh-ramesh") }}>
+            {copy.demo2}
           </button>
         </div>
-        <p className="fine" id="speech-note">
-          {listening ? "Listening… up to 30 seconds." : "Speech needs a network. Typing works offline, with no microphone."}
-        </p>
+        <p className="fine" id="speech-note">{copy.speechNote}</p>
         <form
           onSubmit={(event) => {
             event.preventDefault()
             void runTranscript(draft, card, utterances)
           }}
         >
-          <label htmlFor="transcript">Typed transcript</label>
+          <label htmlFor="transcript">{copy.type}</label>
           <textarea
             id="transcript"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder={SAMPLE}
+            placeholder={DEMO_MEENA}
           />
           <div className="row">
-            <button className="primary" type="submit" disabled={busy || listening}>
-              {card ? "Correct or confirm" : "Fill the card"}
+            <button className="primary" id="fill-card" type="submit" disabled={busy || listening}>
+              {card ? copy.correct : copy.fill}
             </button>
-            {card ? (
-              <button className="ghost" type="button" onClick={() => void save(card, utterances)} disabled={busy}>
-                Save visit
-              </button>
-            ) : null}
           </div>
         </form>
         {utterances.length > 0 ? (
@@ -386,47 +437,48 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
         <section className="panel" aria-live="polite">
           <h2>Visit card</h2>
           {card.high_risk.flag ? <div className="risk-flag">{card.high_risk.message}</div> : <div className="calm">No danger sign on the checklist.</div>}
-          <dl>
-            <dt>Household</dt>
-            <dd>{card.household_name}</dd>
-            <dt>Visit</dt>
-            <dd>{card.visit_type}</dd>
-            <dt>Language</dt>
-            <dd>{card.language}</dd>
-            <dt>Register</dt>
-            <dd>
-              {household?.pregnant ? `pregnant, ${household.pregnancy_week} weeks` : household?.note}
-            </dd>
-            <dt>BP</dt>
-            <dd>
-              {fields.bp_systolic == null ? "—" : `${fields.bp_systolic} / ${fields.bp_diastolic}`}
-            </dd>
-            <dt>Weight</dt>
-            <dd>{show(fields.weight_kg)}{fields.weight_kg != null ? " kg" : ""}</dd>
-            <dt>Hb</dt>
-            <dd>{show(fields.hb)}</dd>
-            <dt>Iron / IFA</dt>
-            <dd>{show(fields.iron_tablets)}</dd>
-            <dt>Pregnancy week</dt>
-            <dd>{show(fields.pregnancy_week)}</dd>
-            <dt>Complaints</dt>
-            <dd>{fields.complaints.length ? fields.complaints.join(", ") : "—"}</dd>
-            <dt>Next date</dt>
-            <dd>{show(fields.next_date)}</dd>
-          </dl>
-          {card.high_risk.reasons.length > 0 ? <p className="fine">{card.high_risk.reasons.join(" · ")}</p> : null}
-          <p className="readback">{card.readback}</p>
-          <p className="fine">Parser: {extractor}. Say “haan” or “sahi hai”, or tap Save visit. Nothing is stored before that.</p>
+          <p>{card.household_name} · {card.visit_type} · {card.language}</p>
+          <p className="fine">{household?.pregnant ? `pregnant, ${household.pregnancy_week} weeks` : household?.note}</p>
+          <label htmlFor="field-sys">BP</label>
+          <div className="row">
+            <input id="field-sys" inputMode="numeric" aria-label="BP systolic" value={fields.bp_systolic ?? ""} onChange={(event) => editCard({ bp_systolic: event.target.value === "" ? null : Number(event.target.value) })} />
+            <input id="field-dia" inputMode="numeric" aria-label="BP diastolic" value={fields.bp_diastolic ?? ""} onChange={(event) => editCard({ bp_diastolic: event.target.value === "" ? null : Number(event.target.value) })} />
+          </div>
+          <label htmlFor="field-weight">Weight kg</label>
+          <input id="field-weight" inputMode="decimal" value={fields.weight_kg ?? ""} onChange={(event) => editCard({ weight_kg: event.target.value === "" ? null : Number(event.target.value) })} />
+          <label htmlFor="field-hb">Hb</label>
+          <input id="field-hb" inputMode="decimal" value={fields.hb ?? ""} onChange={(event) => editCard({ hb: event.target.value === "" ? null : Number(event.target.value) })} />
+          <label htmlFor="field-iron">Iron / IFA</label>
+          <select id="field-iron" value={fields.iron_tablets == null ? "" : fields.iron_tablets ? "yes" : "no"} onChange={(event) => editCard({ iron_tablets: event.target.value === "" ? null : event.target.value === "yes" })}>
+            <option value="">—</option>
+            <option value="yes">yes</option>
+            <option value="no">no</option>
+          </select>
+          <label htmlFor="field-week">Pregnancy week</label>
+          <input id="field-week" inputMode="numeric" value={fields.pregnancy_week ?? ""} onChange={(event) => editCard({ pregnancy_week: event.target.value === "" ? null : Number(event.target.value) })} />
+          <label htmlFor="field-complaints">Complaints</label>
+          <input id="field-complaints" value={(fields.complaints ?? []).join(", ")} onChange={(event) => editCard({ complaints: event.target.value.split(",").map((item) => item.trim()).filter(Boolean) })} />
+          <label htmlFor="field-vaccines">Vaccines</label>
+          <input id="field-vaccines" value={(fields.vaccines_given ?? []).join(", ")} onChange={(event) => editCard({ vaccines_given: event.target.value.split(",").map((item) => item.trim()).filter(Boolean) })} />
+          <label htmlFor="field-tb">TB doses missed</label>
+          <input id="field-tb" inputMode="numeric" value={fields.tb_doses_missed ?? ""} onChange={(event) => editCard({ tb_doses_missed: event.target.value === "" ? null : Number(event.target.value) })} />
+          <p className="readback" id="readback">{card.readback}</p>
+          <div className="row" id="confirm-row">
+            <button type="button" className="ghost" id="confirm-replay" onClick={() => void speak(card.readback, card.language)}>{copy.replay}</button>
+            <button type="button" className="ghost" id="confirm-correct" onClick={() => document.getElementById("transcript")?.focus()}>{copy.correct}</button>
+            <button type="button" className="primary" id="confirm-save" onClick={() => void save(card, utterances)}>{copy.save}</button>
+          </div>
+          <p className="fine">{extractor}</p>
         </section>
       ) : null}
 
       <section className="panel">
-        <h2>Today&apos;s visits</h2>
-        {visits.length === 0 ? <p className="fine">No visits saved today.</p> : null}
+        <h2>{copy.today}</h2>
+        {visits.length === 0 ? <p className="fine">{copy.noVisits}</p> : null}
         <ul className="visits">
           {visits.map((visit) => (
             <li key={visit.id}>
-              <strong>{visit.household_name}</strong>
+              <strong><a href={`/history?household=${visit.household_id}`}>{visit.household_name}</a></strong>
               {visit.high_risk.flag ? <span className="tag">{REFER_TO_PHC}</span> : null}
               <div className="meta">
                 {new Date(visit.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
@@ -435,14 +487,15 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
                 {" · "}
                 {visit.synced ? "synced" : "not synced"}
               </div>
+              <div className="row">
+                {visit.high_risk.flag ? (
+                  <button type="button" className="ghost" data-share={visit.id} onClick={() => void shareVisit(visit)}>{copy.share}</button>
+                ) : null}
+                <button type="button" className="ghost" data-fhir={visit.id} onClick={() => downloadFhir(visit)}>{copy.fhir}</button>
+              </div>
             </li>
           ))}
         </ul>
-        <div className="row">
-          <button type="button" className="ghost" id="reset-demo" onClick={() => void resetDemo()}>
-            Reset demo data
-          </button>
-        </div>
       </section>
     </main>
   )

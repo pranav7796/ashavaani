@@ -11,6 +11,9 @@ type Mentioned = {
   complaints: boolean
   next_date: boolean
   visit_type: boolean
+  vaccines_given: boolean
+  tb_doses_missed: boolean
+  haemoptysis: boolean
 }
 
 type Parsed = {
@@ -24,7 +27,7 @@ const COMPLAINTS: { label: string; re: RegExp }[] = [
   { label: "high fever", re: /\b(high fever|tez bukhaar|tez bukhar|bahut bukhar|bahut bukhaar|tumba jwara)\b/ },
   { label: "fever", re: /\b(bukhaar|bukhar|fever|jwara|jwar)\b/ },
   { label: "bleeding", re: /\b(bleeding|khoon|khun|rakta)\b/ },
-  { label: "convulsions", re: /\b(convulsion|convulsions|daura|daure|mirgi|fits|fit)\b/ },
+  { label: "convulsions", re: /\b(convulsion|convulsions|mirgi|fits|fit)\b|(?<!ka )(?<!ke )\b(daura|daure)\b/ },
   {
     label: "reduced fetal movement",
     re: /(fetal movement|reduced movement|baby hil|baby move|baby chal|hil nahi|movement kam|movement nahi|movement nahin|chal nahi|kick nahi|bachcha nahi hil)/,
@@ -37,16 +40,20 @@ const COMPLAINTS: { label: string; re: RegExp }[] = [
 ]
 
 function detectLanguage(raw: string, text: string): SpeechLanguage {
+  const deva = /[\u0900-\u097F]/.test(raw)
+  const knda = /[\u0C80-\u0CFF]/.test(raw)
   const hi =
-    /[\u0900-\u097F]/.test(raw) ||
-    /\b(hai|hain|tha|thi|diya|diye|dard|bukhaar|bukhar|hafte|nahi|nahin|garbh|di|sahi|pet|pete|wazan|vajan)\b/.test(text)
+    deva ||
+    /\b(hai|hain|tha|thi|diya|diye|dard|bukhaar|bukhar|hafte|nahi|nahin|garbh|di|sahi|pet|pete|wazan|vajan|mahine|mahina|ka|ki|ke)\b/.test(
+      text,
+    )
   const kn =
-    /[\u0C80-\u0CFF]/.test(raw) ||
-    /\b(ide|aagide|kottide|novu|jwara|tumba|haudu|howdu|houdu|illa|hottu|hotte|thale|tale)\b/.test(text)
-  const en = /\b(bp|weight|kilo|kg|iron|tablet|tablets|fever|bleeding|week|weeks|stomach|high)\b/.test(text)
-  if ((hi && kn) || (hi && en) || (kn && en)) return "mixed"
+    knda ||
+    /\b(ide|aagide|kottide|novu|jwara|tumba|haudu|howdu|houdu|illa|hottu|hotte|thale|tale|eshtu|adakke)\b/.test(text)
+  if (knda && !deva) return "kn"
+  if (deva && !knda) return "hi"
+  if (kn && !hi) return "kn"
   if (hi) return "hi"
-  if (kn) return "kn"
   return "en"
 }
 
@@ -70,6 +77,9 @@ function parseUtterance(raw: string): Parsed {
     complaints: false,
     next_date: false,
     visit_type: false,
+    vaccines_given: false,
+    tb_doses_missed: false,
+    haemoptysis: false,
   }
 
   const bp =
@@ -104,13 +114,30 @@ function parseUtterance(raw: string): Parsed {
   }
 
   const week = text.match(/\b(\d{1,2})\s*(?:weeks|week|hafte|hafta|hafton)\b/)
-  const month = text.match(/\b(\d{1,2})\s*(?:mahine|mahina|months|month)\b/)
+  const month = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s*(?:mahine|mahina|months|month)\b/)
+  const wordMonth: [RegExp, number][] = [
+    [/\b(first|pehla|pehli)\b/, 1],
+    [/\b(second|doosra|dusra)\b/, 2],
+    [/\b(third|teesra)\b/, 3],
+    [/\b(fourth|chautha)\b/, 4],
+    [/\b(fifth|5th|paanchve|paanchva|paanchvan|panchve|panchva)\b/, 5],
+    [/\b(sixth|chhattha|chhatha)\b/, 6],
+    [/\b(seventh|saatva|saatvan)\b/, 7],
+    [/\b(eighth|aathva)\b/, 8],
+    [/\b(ninth|nauva)\b/, 9],
+  ]
   if (week) {
     fields.pregnancy_week = Number(week[1])
     mentioned.pregnancy_week = true
   } else if (month && Number(month[1]) >= 1 && Number(month[1]) <= 10) {
     fields.pregnancy_week = Number(month[1]) * 4
     mentioned.pregnancy_week = true
+  } else if (/\b(month|mahina|mahine|pregnancy)\b/.test(text)) {
+    const named = wordMonth.find(([pattern]) => pattern.test(text))
+    if (named) {
+      fields.pregnancy_week = named[1] * 4
+      mentioned.pregnancy_week = true
+    }
   }
 
   const complaints: string[] = []
@@ -134,8 +161,37 @@ function parseUtterance(raw: string): Parsed {
     mentioned.next_date = true
   }
 
+  const vaccines: string[] = []
+  for (const [pattern, label] of [
+    [/\b(polio|opv)\b/, "polio"],
+    [/\bbcg\b/, "bcg"],
+    [/\bpentavalent\b/, "pentavalent"],
+    [/\b(measles|khasra)\b/, "measles"],
+    [/\bdpt\b/, "dpt"],
+  ] as [RegExp, string][]) {
+    if (pattern.test(text)) vaccines.push(label)
+  }
+  if (vaccines.length > 0) {
+    fields.vaccines_given = vaccines
+    mentioned.vaccines_given = true
+  }
+
+  const missed =
+    text.match(/\b(\d{1,2})\s*(?:doses|dose)\s*(?:missed|miss|chhoot|chhut)\b/) ??
+    text.match(/\b(?:teen|three)\s*(?:doses|dose)\b.*\b(?:missed|miss|chhoot|chhut)\b/)
+  if (missed) {
+    fields.tb_doses_missed = missed[1] ? Number(missed[1]) : 3
+    mentioned.tb_doses_missed = true
+  }
+  if (/\b(haemoptysis|hemoptysis|blood in sputum|khoon thook|thook mein khoon)\b/.test(text)) {
+    fields.haemoptysis = true
+    mentioned.haemoptysis = true
+  }
+
   let visit_type: VisitType | undefined
-  if (/\b(pnc|postnatal|prasav|delivery|sutika)\b/.test(text)) visit_type = "pnc"
+  if (/\b(tb|dots|tuberculosis)\b/.test(text) || mentioned.tb_doses_missed || mentioned.haemoptysis) visit_type = "tb_followup"
+  else if (/\b(immunisation|immunization|vaccine|tika|teeka)\b/.test(text) || vaccines.length > 0) visit_type = "immunisation"
+  else if (/\b(pnc|postnatal|prasav|delivery|sutika)\b/.test(text)) visit_type = "pnc"
   else if (/\b(anc|garbh|garbhavati|pregnant|pregnancy)\b/.test(text)) visit_type = "anc"
   else if (/\b(bachcha|baby|child|shishu)\b/.test(text)) visit_type = "child"
   if (visit_type) mentioned.visit_type = true
@@ -158,6 +214,9 @@ function applyParsed(previous: VisitCard | null, parsed: Parsed): VisitFields {
   if (take(parsed.mentioned.pregnancy_week)) base.pregnancy_week = parsed.fields.pregnancy_week
   if (take(parsed.mentioned.complaints)) base.complaints = [...parsed.fields.complaints]
   if (take(parsed.mentioned.next_date)) base.next_date = parsed.fields.next_date
+  if (take(parsed.mentioned.vaccines_given)) base.vaccines_given = [...(parsed.fields.vaccines_given ?? [])]
+  if (take(parsed.mentioned.tb_doses_missed)) base.tb_doses_missed = parsed.fields.tb_doses_missed
+  if (take(parsed.mentioned.haemoptysis)) base.haemoptysis = parsed.fields.haemoptysis
   return base
 }
 

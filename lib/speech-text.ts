@@ -50,6 +50,7 @@ const PHRASES: [string, string][] = [
   ["ಸರಿ ಇದೆ", " sari ide "],
   ["ಸರಿ", " sari "],
   ["ಇಲ್ಲ", " illa "],
+  ["ಎಷ್ಟು", " eshtu "],
 ]
 
 export function normalizeSpeech(raw: string): string {
@@ -70,5 +71,6 @@ export function isConfirmation(raw: string): boolean {
   if (text === "sahi hai" || text === "theek hai" || text === "thik hai" || text === "sari ide" || text === "haan ji") {
     return true
   }
+  if (text === "sahi hai save karo" || text === "yes save" || text === "save karo") return true
   return false
 }

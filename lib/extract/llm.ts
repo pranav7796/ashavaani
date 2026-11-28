@@ -1,7 +1,7 @@
 import { makeCard } from "../card"
 import type { Household, SpeechLanguage, VisitCard, VisitFields, VisitType } from "../types"
 
-const VISIT_TYPES = new Set<VisitType>(["anc", "pnc", "child", "home"])
+const VISIT_TYPES = new Set<VisitType>(["anc", "pnc", "immunisation", "tb_followup", "child", "home"])
 const LANGUAGES = new Set<SpeechLanguage>(["hi", "kn", "mixed", "en"])
 
 const SYSTEM = `You extract one ASHA home-visit card from a spoken transcript.
@@ -64,6 +64,11 @@ function asFields(value: unknown): VisitFields {
     pregnancy_week: asNumber(source.pregnancy_week),
     complaints,
     next_date: next,
+    vaccines_given: Array.isArray(source.vaccines_given)
+      ? source.vaccines_given.filter((item): item is string => typeof item === "string")
+      : [],
+    tb_doses_missed: asNumber(source.tb_doses_missed),
+    haemoptysis: typeof source.haemoptysis === "boolean" ? source.haemoptysis : null,
   }
 }
 
@@ -78,6 +83,9 @@ function mergeFields(previous: VisitFields | null, next: VisitFields): VisitFiel
     pregnancy_week: next.pregnancy_week ?? previous.pregnancy_week,
     complaints: next.complaints.length > 0 ? next.complaints : previous.complaints,
     next_date: next.next_date ?? previous.next_date,
+    vaccines_given: next.vaccines_given.length > 0 ? next.vaccines_given : previous.vaccines_given,
+    tb_doses_missed: next.tb_doses_missed ?? previous.tb_doses_missed,
+    haemoptysis: next.haemoptysis ?? previous.haemoptysis,
   }
 }
 

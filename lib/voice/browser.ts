@@ -25,7 +25,7 @@ export function browserSttSupported(): boolean {
   return RecognitionCtor() != null
 }
 
-export function listenInBrowser(language: "hi-IN" | "kn-IN"): BrowserListen {
+export function listenInBrowser(language: string): BrowserListen {
   const Ctor = RecognitionCtor()
   if (!Ctor) {
     return {
@@ -56,7 +56,7 @@ export function listenInBrowser(language: "hi-IN" | "kn-IN"): BrowserListen {
   return { stop: () => recognition.stop(), done }
 }
 
-export function speakInBrowser(text: string, language: "hi-IN" | "kn-IN"): void {
+export function speakInBrowser(text: string, language: string): void {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return
   window.speechSynthesis.cancel()
   const utterance = new SpeechSynthesisUtterance(text)

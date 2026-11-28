@@ -10,6 +10,7 @@ export const DANGER_SIGNS = [
   "High fever",
   "Convulsions",
   "Reduced fetal movement",
+  "TB: 3 or more missed doses, or haemoptysis",
 ] as const
 
 export function assessRisk(household: Household, visitType: VisitType, fields: VisitFields): HighRisk {
@@ -30,6 +31,9 @@ export function assessRisk(household: Household, visitType: VisitType, fields: V
   if (complaints.includes("high fever")) reasons.push(DANGER_SIGNS[3])
   if (complaints.includes("convulsions")) reasons.push(DANGER_SIGNS[4])
   if (complaints.includes("reduced fetal movement")) reasons.push(DANGER_SIGNS[5])
+  if ((fields.tb_doses_missed != null && fields.tb_doses_missed >= 3) || fields.haemoptysis) {
+    reasons.push(DANGER_SIGNS[6])
+  }
   return {
     flag: reasons.length > 0,
     message: reasons.length > 0 ? REFER_TO_PHC : "",

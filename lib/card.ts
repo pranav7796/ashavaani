@@ -11,14 +11,84 @@ export function emptyFields(): VisitFields {
     pregnancy_week: null,
     complaints: [],
     next_date: null,
+    vaccines_given: [],
+    tb_doses_missed: null,
+    haemoptysis: null,
   }
 }
 
 export function defaultVisitType(household: Household): VisitType {
   if (household.pregnant) return "anc"
   if (household.status === "postnatal") return "pnc"
+  if (household.status === "tb") return "tb_followup"
   if (household.status === "child") return "child"
   return "home"
+}
+
+const TYPE_LABEL: Record<VisitType, string> = {
+  anc: "ANC visit",
+  pnc: "PNC visit",
+  immunisation: "immunisation visit",
+  tb_followup: "TB follow-up",
+  child: "child visit",
+  home: "home visit",
+}
+
+const COMPLAINT_HI: Record<string, string> = {
+  "stomach pain": "pete dard",
+  fever: "bukhaar",
+  "high fever": "tez bukhaar",
+  bleeding: "khoon",
+  convulsions: "daura",
+  "reduced fetal movement": "baby hil nahi raha",
+  headache: "sir dard",
+  swelling: "sujan",
+  vomiting: "ulti",
+  dizziness: "chakkar",
+}
+
+const COMPLAINT_KN: Record<string, string> = {
+  "stomach pain": "hottu novu",
+  fever: "jwara",
+  "high fever": "tumba jwara",
+  bleeding: "rakta",
+  convulsions: "fits",
+  "reduced fetal movement": "baby chalilla",
+  headache: "tale novu",
+  swelling: "sujan",
+  vomiting: "vanti",
+  dizziness: "tale tirugu",
+}
+
+function firstName(name: string): string {
+  return name.split(" ")[0] || name
+}
+
+function factsFor(language: SpeechLanguage, fields: VisitFields): string[] {
+  const facts: string[] = []
+  const sys = fields.bp_systolic
+  const dia = fields.bp_diastolic
+  if (sys != null && dia != null) facts.push(`BP ${sys}/${dia}`)
+  if (fields.weight_kg != null) {
+    const weight = language === "hi" ? "wazan" : language === "kn" ? "tuka" : "weight"
+    facts.push(`${weight} ${fields.weight_kg} kg`)
+  }
+  if (fields.hb != null) facts.push(`Hb ${fields.hb}`)
+  if (fields.iron_tablets === true) {
+    facts.push(language === "hi" ? "iron tablets di gayi" : language === "kn" ? "iron tablet kottide" : "iron tablets given")
+  }
+  if (fields.iron_tablets === false) {
+    facts.push(language === "hi" ? "iron tablets nahi di" : language === "kn" ? "iron tablet illa" : "iron tablets not given")
+  }
+  if (fields.complaints.length > 0) {
+    const map = language === "hi" ? COMPLAINT_HI : language === "kn" ? COMPLAINT_KN : null
+    const names = fields.complaints.map((item) => map?.[item] ?? item)
+    facts.push(`shikayat: ${names.join(", ")}`)
+  }
+  if ((fields.vaccines_given ?? []).length > 0) facts.push(`vaccine: ${fields.vaccines_given.join(", ")}`)
+  if (fields.tb_doses_missed != null) facts.push(`${fields.tb_doses_missed} doses missed`)
+  if (fields.haemoptysis) facts.push("haemoptysis")
+  return facts
 }
 
 export function buildReadback(
@@ -26,24 +96,29 @@ export function buildReadback(
   visitType: VisitType,
   fields: VisitFields,
   flag: boolean,
+  language: SpeechLanguage = "hi",
 ): string {
-  const typeLabel = { anc: "ANC visit", pnc: "PNC visit", child: "child visit", home: "home visit" }[visitType]
-  const parts = [household.name, typeLabel]
-  if (fields.pregnancy_week != null) parts.push(`${fields.pregnancy_week} weeks`)
-  else if (household.pregnant && household.pregnancy_week != null) {
-    parts.push(`register ${household.pregnancy_week} weeks`)
+  const who = `${firstName(household.name)}, ${TYPE_LABEL[visitType]}`
+  const facts = factsFor(language, fields)
+  let text = facts.length > 0 ? `${who}. ${facts.join(", ")}` : who
+  const sys = fields.bp_systolic
+  const dia = fields.bp_diastolic
+  const bpHigh = sys != null && dia != null && (sys >= 140 || dia >= 90)
+  if (flag && language === "kn") {
+    text += bpHigh
+      ? `. BP ${sys}/${dia}, adakke high-risk flag. Ivattu ANM athava PHC ge refer maadi`
+      : ". High-risk flag. Ivattu ANM athava PHC ge refer maadi"
+  } else if (flag && language === "en") {
+    text += bpHigh
+      ? `. BP ${sys}/${dia}, so this is a high-risk flag. Refer to the ANM or PHC today`
+      : ". High-risk flag. Refer to the ANM or PHC today"
+  } else if (flag) {
+    text += bpHigh
+      ? `. BP ${sys}/${dia} hai, isliye high-risk flag. Aaj ANM ya PHC ko refer karein`
+      : ". High-risk flag. Aaj ANM ya PHC ko refer karein"
   }
-  if (fields.bp_systolic != null && fields.bp_diastolic != null) {
-    parts.push(`BP ${fields.bp_systolic} by ${fields.bp_diastolic}`)
-  }
-  if (fields.weight_kg != null) parts.push(`weight ${fields.weight_kg} kilo`)
-  if (fields.hb != null) parts.push(`Hb ${fields.hb}`)
-  if (fields.iron_tablets === true) parts.push("iron tablets di")
-  if (fields.iron_tablets === false) parts.push("iron tablets nahi di")
-  if (fields.complaints.length > 0) parts.push(`complaint ${fields.complaints.join(", ")}`)
-  if (fields.next_date) parts.push(`next visit ${fields.next_date}`)
-  if (flag) parts.push("Refer to PHC today")
-  return `${parts.join(". ")}. Sahi hai?`
+  const end = language === "kn" ? "Sari ide?" : language === "en" ? "Is this correct?" : "Sahi hai?"
+  return `${text}. ${end}`
 }
 
 export function makeCard(
@@ -65,6 +140,6 @@ export function makeCard(
     },
     fields,
     high_risk,
-    readback: buildReadback(household, visitType, fields, high_risk.flag),
+    readback: buildReadback(household, visitType, fields, high_risk.flag, language),
   }
 }

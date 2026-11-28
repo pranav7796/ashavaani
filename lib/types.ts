@@ -1,8 +1,8 @@
-export type VisitType = "anc" | "pnc" | "child" | "home"
+export type VisitType = "anc" | "pnc" | "immunisation" | "tb_followup" | "child" | "home"
 
 export type SpeechLanguage = "hi" | "kn" | "mixed" | "en"
 
-export type HouseholdStatus = "pregnant" | "postnatal" | "child" | "general"
+export type HouseholdStatus = "pregnant" | "postnatal" | "child" | "general" | "tb"
 
 export type Household = {
   id: string
@@ -24,6 +24,9 @@ export type VisitFields = {
   pregnancy_week: number | null
   complaints: string[]
   next_date: string | null
+  vaccines_given: string[]
+  tb_doses_missed: number | null
+  haemoptysis: boolean | null
 }
 
 export type HighRisk = {

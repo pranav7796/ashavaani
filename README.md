@@ -20,13 +20,15 @@ docker compose up
 
 Open http://localhost:3000
 
-Lakshmi Bai (pregnant, 32 weeks) is selected. Type this if you have no microphone:
+The home screen opens in Hindi. Meena Devi (pregnant, month 5) is first. Type this if you have no microphone:
 
 ```text
 BP 140 by 90, weight 58 kilo, iron tablets di, pete dard hai
 ```
 
-The card should say **Refer to PHC today**. Type `weight 56 hai` to correct it. Say or type `haan` or `sahi hai`, or tap **Save visit**.
+The Hindi read-back includes **Refer** via “Aaj ANM ya PHC ko refer karein. Sahi hai?” Say `BP 130 by 80, nahi 140` to correct it, then `sahi hai, save karo`. **Demo visit 1** and **Demo visit 2** prefill Meena’s ANC visit and Ramesh’s TB follow-up.
+
+One tap switches Hindi, Kannada, and English. The choice is remembered. Read-back follows the language of the utterance. “kitne visit pending hain?” speaks the pending count. On a flagged saved visit, **Share** uses the phone share sheet, or WhatsApp, and drops any run of 10 digits. **Download FHIR-like JSON** saves a small Bundle labelled for a future ABDM sandbox. It is not a validated FHIR document.
 
 `docker compose up` builds the image the first time. Synced visits are stored in SQLite on the `ashavaani-data` volume, so they are still there after a restart.
 
@@ -48,7 +50,7 @@ Copy `.env.example` to `.env` only for the optional pieces. `.env` is gitignored
 2. Turn the network off. Reload. The register still renders.
 3. Type the visit and save. The header shows a pending count. Speech is off, and the screen says it needs a network.
 4. Turn the network on. The app POSTs unsynced visits to `/api/sync` and the badge clears.
-5. Open **Supervisor view**. High-risk visits are listed first.
+5. Open **Supervisor**. High-risk visits are listed first. **History** shows past visits for one household. **Settings** has the language switch, **Reset demo data**, and the disclaimer: documentation and reminder aid, not a diagnostic or prescribing tool, demo data only, never enter Aadhaar.
 
 The shot list for a short recording is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). **Reset demo data** clears the phone and the server visits between takes.
 

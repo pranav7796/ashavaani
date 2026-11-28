@@ -19,6 +19,8 @@ export default function SupervisorPage() {
       ) : null}
       <p className="fine" style={{ marginTop: 14 }}>
         <a href="/">Back to the register</a>
+        {" · "}
+        <a href="/settings">Settings</a>
       </p>
       <section className="panel">
         <h2>Synced today</h2>
