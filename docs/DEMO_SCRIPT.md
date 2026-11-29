@@ -10,7 +10,7 @@ The checklist ticks only while the card is open. Turn airplane mode on before sa
 
 | Time | On screen | Taps | Says to the app | Voiceover |
 | --- | --- | --- | --- | --- |
-| 0:00–0:12 | Hindi home. Greeting. Empty checklist. DEMO DATA banner. | Open the AshaVaani icon. | — | ASHA workers still copy a paper register into forms at night. |
+| 0:00–0:12 | Hindi home. Greeting. **Aaj ke visit** shows Meena today and Lakshmi overdue. | Open the AshaVaani icon. | aaj kiske ghar jaana hai | ASHA workers still copy a paper register into forms at night. The due list is already on the phone. |
 | 0:12–0:30 | Mic turns to “Ruko”, then the Meena card. | Tap the mic. | Meena ka daura, BP 140 by 90, weight 58 kilo, iron tablets di, pete dard hai | She speaks the visit once. |
 | 0:30–0:46 | Read-back ends “Sahi hai?” Red banner **Refer to PHC today**. The pregnancy line of the checklist is filled. | None. Let it finish. | — | BP 140/90, so the checklist says refer to the ANM or PHC today. |
 | 0:46–1:02 | BP fields change to **130** and **80**. The red banner goes. Weight stays 58. | Tap the mic. | BP 130 by 80, nahi 140 | One correction. The rest of the card stays. |
@@ -18,7 +18,7 @@ The checklist ticks only while the card is open. Turn airplane mode on before sa
 | 1:14–1:28 | Airplane mode on. “Network nahi hai, pending sync.” Badge **1 pending**. | Turn airplane mode on before the save if you still need the badge. Ask: | kitne visit pending hain? | The phone answers how many visits are waiting. |
 | 1:28–1:42 | Airplane mode off. Badge clears. | Turn airplane mode off. | — | Signal back. It syncs itself. |
 | 1:42–1:56 | Supervisor. Meena Devi and **Refer to PHC today** if you saved the 140/90 card. For the corrected 130/80 card, show the TB row instead. | Tap **Supervisor**. | — | The supervisor sees the flagged visit first. |
-| 1:56–2:10 | Tap **Demo visit 2: Ramesh TB, refer**. Card says TB follow-up, 3 doses missed, haemoptysis, and the TB checklist line. | Tap the demo button, then **Save karo**. | — | A TB follow-up is the same loop. Missed doses raise the same flag. No treatment advice. |
+| 1:56–2:10 | Type `hb 6.2` for Meena. The card names **Severe anaemia in pregnancy (Hb below 7)**. The checklist source line stays visible. | Type it and tap **Card bharo**. | — | Hb under 7 in pregnancy is on the checklist. It says refer. It does not give a treatment. |
 | 2:10–2:22 | Settings. The disclaimer is on screen. | Tap **Settings**. | — | It is a reminder aid. Not a diagnosis. Demo data only. Never enter Aadhaar. |
 | 2:22–2:36 | Laptop, no `.env`. `docker compose up`. Blue “Gnani key not set” line. | Cut to the laptop recording. | — | No key required. Docker opens the same register. |
 | 2:36–2:45 | Hindi home, greeting visible. | None. | — | Speak the visit once. Leave the night-time forms. |

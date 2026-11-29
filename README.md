@@ -32,6 +32,18 @@ One tap switches Hindi, Kannada, and English. The choice is remembered. Read-bac
 
 `docker compose up` builds the image the first time. Synced visits are stored in SQLite on the `ashavaani-data` volume, so they are still there after a restart.
 
+## Features
+
+- Hindi, Kannada, and English, with the read-back in the language that was spoken.
+- Due list: households due today or overdue sit at the top. Ask “aaj kiske ghar jaana hai”.
+- Register a household by voice: “naya ghar: Sunita, ward 3, pregnant 4 mahine”, then confirm.
+- Number words such as “ek sau chalis by nabbe”, plus `140/90` and “140 over 90”.
+- Checklist for pregnancy BP, severe anaemia, maternal and newborn danger signs, and missed TB doses. The source line is on the screen.
+- Supervisor filters, today’s counts, CSV export, and last sync time.
+- History keeps the voice corrections made before confirm.
+- Large text and slow read-back in Settings. Typing works when the mic is unavailable.
+- Share a flagged visit, or download FHIR-like JSON. No Aadhaar and no phone numbers.
+
 ## What works with no keys
 
 The typed visit, the built-in parser, the danger-sign checklist, on-phone save, offline reload after one online load, sync, and the supervisor page all work with no `.env`.
