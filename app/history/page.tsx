@@ -58,6 +58,13 @@ export default function HistoryPage() {
                 {visit.fields.bp_systolic != null ? `BP ${visit.fields.bp_systolic}/${visit.fields.bp_diastolic}` : "no BP"}
                 {formatComplaints(visit.fields.complaints) ? ` · ${formatComplaints(visit.fields.complaints)}` : ""}
               </div>
+              {(visit.corrections ?? []).length > 0 ? (
+                <ul>
+                  {visit.corrections?.map((change) => (
+                    <li key={change.utterance}>{change.utterance}: {change.changed.join(", ")}</li>
+                  ))}
+                </ul>
+              ) : null}
             </li>
           ))}
         </ul>

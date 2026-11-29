@@ -13,7 +13,7 @@ import { parseIntent } from "@/lib/intent"
 import { makeCard } from "@/lib/card"
 import { CHECKLIST_SOURCE, DANGER_SIGNS, REFER_TO_PHC } from "@/lib/risk"
 import { shareText } from "@/lib/share"
-import type { Household, SavedVisit, SpeechLanguage, VisitCard, VisitFields } from "@/lib/types"
+import type { Correction, Household, SavedVisit, SpeechLanguage, VisitCard, VisitFields } from "@/lib/types"
 import { browserSttSupported, listenInBrowser, speakInBrowser } from "@/lib/voice/browser"
 import { openWavRecorder } from "@/lib/voice/record"
 
@@ -53,6 +53,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const stopRef = useRef<(() => void) | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const revision = useRef(0)
+  const correctionsRef = useRef<Correction[]>([])
   const pauseSync = useRef(false)
 
   useEffect(() => {
@@ -168,7 +169,9 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       transcript: lines.join(" | "),
       worker: DEMO_WORKER,
       ward: household?.ward ?? null,
+      corrections: correctionsRef.current,
     }
+    correctionsRef.current = []
     await saveVisit(row)
     revision.current += 1
     setVisits((currentVisits) => [row, ...currentVisits])
@@ -280,6 +283,14 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       if (!nextCard) {
         nextCard = extractWithRules({ transcript: clean, household, previous })
         nextExtractor = "rules"
+      }
+      if (previous) {
+        const changed = (Object.keys(previous.fields) as (keyof VisitFields)[]).filter(
+          (key) => JSON.stringify(previous.fields[key]) !== JSON.stringify(nextCard.fields[key]),
+        )
+        if (changed.length > 0) correctionsRef.current = [...correctionsRef.current, { utterance: clean, changed }]
+      } else {
+        correctionsRef.current = []
       }
       setCard(nextCard)
       setExtractor(nextExtractor)

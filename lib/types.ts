@@ -52,6 +52,8 @@ export type VisitCard = {
   readback: string
 }
 
+export type Correction = { utterance: string; changed: string[] }
+
 export type SavedVisit = VisitCard & {
   id: string
   created_at: string
@@ -59,4 +61,5 @@ export type SavedVisit = VisitCard & {
   transcript: string
   worker: string
   ward?: string | null
+  corrections?: Correction[]
 }
