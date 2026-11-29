@@ -5,6 +5,7 @@ import { formatComplaints } from "@/lib/complaints"
 import { listPending, listToday, markSynced, saveVisit } from "@/lib/db"
 import { extractWithRules } from "@/lib/extract/rules"
 import { fhirBundle } from "@/lib/fhir"
+import { dueHouseholds, dueNames } from "@/lib/due"
 import { DEMO_VILLAGE, DEMO_WORKER, HOUSEHOLDS, householdById, householdLabel } from "@/lib/households"
 import { loadUiLang, saveUiLang, STRINGS, type UiLang } from "@/lib/i18n"
 import { parseIntent } from "@/lib/intent"
@@ -184,6 +185,13 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       void speak(line, uiLang)
       return
     }
+    if (intent.kind === "due") {
+      const names = dueNames(HOUSEHOLDS, visits)
+      const line = names.length > 0 ? `Aaj jaana hai: ${names.join(", ")}.` : "Aaj koi ghar due nahi."
+      setSavedNote(line)
+      void speak(line, "hi")
+      return
+    }
     if (intent.kind === "replay") {
       if (currentCard) void speak(currentCard.readback, currentCard.language)
       return
@@ -288,7 +296,9 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   }
 
   const copy = STRINGS[uiLang]
-  const household = householdById(householdId) ?? HOUSEHOLDS[0]
+  const ordered = dueHouseholds(HOUSEHOLDS, visits)
+  const dueRows = ordered.filter((row) => row.kind === "today" || row.kind === "overdue")
+  const household = householdById(householdId) ?? ordered[0]?.household ?? HOUSEHOLDS[0]
   const fields: VisitFields | null = card?.fields ?? null
 
   function chooseLang(lang: UiLang) {
@@ -376,6 +386,28 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
         <p className="fine">{REFER_TO_PHC}</p>
       </section>
 
+      <section className="panel" id="due-list">
+        <h2>Aaj ke visit</h2>
+        {dueRows.length === 0 ? <p className="fine">Aaj koi ghar due nahi.</p> : null}
+        <ul className="visits">
+          {dueRows.map((row) => (
+            <li key={row.household.id}>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  setHouseholdId(row.household.id)
+                  setCard(null)
+                  setUtterances([])
+                }}
+              >
+                {row.household.name.split(" ")[0]} · {row.kind} · {row.next}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section className="panel">
         <label htmlFor="household">Household</label>
         <select
@@ -389,9 +421,10 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
             setSavedNote("")
           }}
         >
-          {HOUSEHOLDS.map((item) => (
-            <option key={item.id} value={item.id}>
-              {householdLabel(item)}
+          {ordered.map((row) => (
+            <option key={row.household.id} value={row.household.id}>
+              {row.kind === "overdue" || row.kind === "today" ? "due · " : ""}
+              {householdLabel(row.household)}
             </option>
           ))}
         </select>

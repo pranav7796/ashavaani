@@ -3,11 +3,19 @@ import type { Household } from "./types"
 export const DEMO_VILLAGE = "Demo Halli, Koppal taluk"
 export const DEMO_WORKER = "Demo ASHA"
 
+function dayOffset(days: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
 /** Fictional households for the demo. Not real patients. */
 export const HOUSEHOLDS: Household[] = [
-  { id: "hh-meena", name: "Meena Devi", age: 24, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 20, note: "ANC, month 5" },
-  { id: "hh-lakshmi", name: "Lakshmi Bai", age: 26, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 32, note: "ANC" },
-  { id: "hh-savitri", name: "Savitri Devi", age: 24, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 28, note: "ANC" },
+  { id: "hh-meena", name: "Meena Devi", age: 24, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 20, note: "ANC, month 5", next_date: dayOffset(0) },
+  { id: "hh-lakshmi", name: "Lakshmi Bai", age: 26, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 32, note: "ANC", next_date: dayOffset(-1) },
+  { id: "hh-savitri", name: "Savitri Devi", age: 24, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 28, note: "ANC", next_date: dayOffset(0) },
   { id: "hh-geetha", name: "Geetha Patil", age: 29, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 36, note: "ANC" },
   { id: "hh-fatima", name: "Fatima Begum", age: 22, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 20, note: "ANC" },
   { id: "hh-shantha", name: "Shantha Bai", age: 31, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 24, note: "ANC" },

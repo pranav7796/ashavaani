@@ -13,6 +13,7 @@ export type Household = {
   pregnant: boolean
   pregnancy_week: number | null
   note: string
+  next_date?: string | null
 }
 
 export type VisitFields = {

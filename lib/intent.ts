@@ -4,6 +4,7 @@ import type { Household } from "./types"
 
 export type Intent =
   | { kind: "pending" }
+  | { kind: "due" }
   | { kind: "replay" }
   | { kind: "confirm" }
   | { kind: "visit"; householdId?: string }
@@ -26,6 +27,9 @@ export function parseIntent(raw: string): Intent {
   const text = normalizeSpeech(raw)
   if (/\b(kitne visit pending|kitne pending|how many pending|eshtu pending|eshtu visit)\b/.test(text)) {
     return { kind: "pending" }
+  }
+  if (/aaj kiske ghar|aaj ke visit|today s visits|todays visits|ivattu yaava mane|ivattu yaar mane/.test(text)) {
+    return { kind: "due" }
   }
   if (/^(replay|phir se sunao|phir se suno|dubara sunao)$/.test(text)) return { kind: "replay" }
   if (isConfirmation(raw)) return { kind: "confirm" }
