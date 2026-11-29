@@ -167,6 +167,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       synced: false,
       transcript: lines.join(" | "),
       worker: DEMO_WORKER,
+      ward: household?.ward ?? null,
     }
     await saveVisit(row)
     revision.current += 1

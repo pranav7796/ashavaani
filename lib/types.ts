@@ -14,6 +14,7 @@ export type Household = {
   pregnancy_week: number | null
   note: string
   next_date?: string | null
+  ward?: string | null
 }
 
 export type VisitFields = {
@@ -57,4 +58,5 @@ export type SavedVisit = VisitCard & {
   synced: boolean
   transcript: string
   worker: string
+  ward?: string | null
 }

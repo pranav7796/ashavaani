@@ -13,8 +13,8 @@ function dayOffset(days: number): string {
 
 /** Fictional households for the demo. Not real patients. */
 export const HOUSEHOLDS: Household[] = [
-  { id: "hh-meena", name: "Meena Devi", age: 24, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 20, note: "ANC, month 5", next_date: dayOffset(0) },
-  { id: "hh-lakshmi", name: "Lakshmi Bai", age: 26, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 32, note: "ANC", next_date: dayOffset(-1) },
+  { id: "hh-meena", name: "Meena Devi", age: 24, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 20, note: "ANC, month 5", next_date: dayOffset(0), ward: "2" },
+  { id: "hh-lakshmi", name: "Lakshmi Bai", age: 26, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 32, note: "ANC", next_date: dayOffset(-1), ward: "3" },
   { id: "hh-savitri", name: "Savitri Devi", age: 24, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 28, note: "ANC", next_date: dayOffset(0) },
   { id: "hh-geetha", name: "Geetha Patil", age: 29, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 36, note: "ANC" },
   { id: "hh-fatima", name: "Fatima Begum", age: 22, village: DEMO_VILLAGE, status: "pregnant", pregnant: true, pregnancy_week: 20, note: "ANC" },
@@ -31,7 +31,7 @@ export const HOUSEHOLDS: Household[] = [
   { id: "hh-yellamma", name: "Yellamma", age: 54, village: DEMO_VILLAGE, status: "general", pregnant: false, pregnancy_week: null, note: "General" },
   { id: "hh-parvathi", name: "Parvathi", age: 40, village: DEMO_VILLAGE, status: "general", pregnant: false, pregnancy_week: null, note: "General" },
   { id: "hh-gangamma", name: "Gangamma", age: 35, village: DEMO_VILLAGE, status: "general", pregnant: false, pregnancy_week: null, note: "General" },
-  { id: "hh-ramesh", name: "Ramesh Gowda", age: 45, village: DEMO_VILLAGE, status: "tb", pregnant: false, pregnancy_week: null, note: "TB follow-up, DOTS" },
+  { id: "hh-ramesh", name: "Ramesh Gowda", age: 45, village: DEMO_VILLAGE, status: "tb", pregnant: false, pregnancy_week: null, note: "TB follow-up, DOTS", ward: "1" },
   { id: "hh-abdul", name: "Abdul Khan", age: 38, village: DEMO_VILLAGE, status: "tb", pregnant: false, pregnancy_week: null, note: "TB follow-up, missed doses" },
 ]
 

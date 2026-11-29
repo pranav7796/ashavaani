@@ -12,11 +12,14 @@ export type StoredVisit = {
   risk_message: string
   reasons: string
   complaints: string
+  visit_type: string
+  ward: string
 }
 
 type Statement = {
   run(...args: (string | number | null)[]): unknown
   all(...args: (string | number | null)[]): StoredVisit[]
+  get(...args: (string | number | null)[]): unknown
 }
 
 type SqliteDb = {
@@ -46,6 +49,7 @@ function openSqlite(): SqliteDb | null {
     if (!onVercel()) fs.mkdirSync(path.dirname(file), { recursive: true })
     const next = new sqlite.DatabaseSync(file)
     next.exec(`
+      CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS visits (
         id TEXT PRIMARY KEY,
         created_at TEXT NOT NULL,
@@ -80,6 +84,8 @@ function rowFrom(visit: SavedVisit): StoredVisit {
     risk_message: visit.high_risk?.message || "",
     reasons: JSON.stringify(reasons),
     complaints: formatComplaints(visit.fields.complaints),
+    visit_type: visit.visit_type,
+    ward: visit.ward ?? "",
   }
 }
 
@@ -91,6 +97,7 @@ export function upsertVisits(visits: SavedVisit[]): string[] {
       memory.set(visit.id, rowFrom(visit))
       ids.push(visit.id)
     }
+    memorySync = new Date().toISOString()
     return ids
   }
   const statement = database!.prepare(`
@@ -119,6 +126,7 @@ export function upsertVisits(visits: SavedVisit[]): string[] {
     )
     ids.push(visit.id)
   }
+  database!.prepare("INSERT INTO meta (key, value) VALUES ('last_sync', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(new Date().toISOString())
   return ids
 }
 
@@ -146,16 +154,32 @@ export function listSyncedToday(): StoredVisit[] {
      FROM visits
      WHERE created_at >= ?
      ORDER BY high_risk DESC, created_at DESC`,
-  ).all(from) as Array<StoredVisit & { payload?: string; complaints?: string }>
-  return rows.map((row) => {
-    let complaints = ""
-    if (row.payload) {
-      try {
-        complaints = formatComplaints(JSON.parse(row.payload).fields?.complaints)
-      } catch {
-        complaints = ""
-      }
-    }
-    return { ...row, complaints }
-  })
+  ).all(from) as Array<StoredVisit & { payload?: string }>
+  return rows.map((row) => decorate(row))
 }
+
+function decorate(row: StoredVisit & { payload?: string }): StoredVisit {
+  let complaints = row.complaints || ""
+  let visit_type = row.visit_type || ""
+  let ward = row.ward || ""
+  if (row.payload) {
+    try {
+      const payload = JSON.parse(row.payload) as { visit_type?: string; ward?: string | null; fields?: { complaints?: unknown } }
+      complaints = formatComplaints(payload.fields?.complaints)
+      visit_type = payload.visit_type || visit_type
+      ward = payload.ward || ward
+    } catch {
+      complaints = complaints || ""
+    }
+  }
+  return { ...row, complaints, visit_type, ward }
+}
+
+export function lastSyncAt(): string | null {
+  ready()
+  if (memory) return memorySync
+  const row = database!.prepare("SELECT value FROM meta WHERE key = 'last_sync'").get() as { value?: string } | undefined
+  return row?.value ?? null
+}
+
+let memorySync: string | null = null
