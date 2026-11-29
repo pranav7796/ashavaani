@@ -9,10 +9,10 @@ export type Intent =
   | { kind: "confirm" }
   | { kind: "visit"; householdId?: string }
 
-function matchHousehold(text: string): Household | undefined {
+function matchHousehold(text: string, households: Household[]): Household | undefined {
   let best: Household | undefined
   let bestLength = 0
-  for (const household of HOUSEHOLDS) {
+  for (const household of households) {
     const first = household.name.split(" ")[0]?.toLowerCase() ?? ""
     if (first.length < 3) continue
     if (new RegExp(`\\b${first}\\b`).test(text) && first.length > bestLength) {
@@ -23,7 +23,7 @@ function matchHousehold(text: string): Household | undefined {
   return best
 }
 
-export function parseIntent(raw: string): Intent {
+export function parseIntent(raw: string, households: Household[] = HOUSEHOLDS): Intent {
   const text = normalizeSpeech(raw)
   if (/\b(kitne visit pending|kitne pending|how many pending|eshtu pending|eshtu visit)\b/.test(text)) {
     return { kind: "pending" }
@@ -31,9 +31,10 @@ export function parseIntent(raw: string): Intent {
   if (/aaj kiske ghar|aaj ke visit|today s visits|todays visits|ivattu yaava mane|ivattu yaar mane/.test(text)) {
     return { kind: "due" }
   }
+  if (/\b(naya ghar|new household|hosa mane)\b/.test(text)) return { kind: "visit" }
   if (/^(replay|phir se sunao|phir se suno|dubara sunao)$/.test(text)) return { kind: "replay" }
   if (isConfirmation(raw)) return { kind: "confirm" }
-  const household = matchHousehold(text)
+  const household = matchHousehold(text, households)
   return { kind: "visit", householdId: household?.id }
 }
 
