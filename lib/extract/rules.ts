@@ -55,6 +55,7 @@ function detectLanguage(raw: string, text: string): SpeechLanguage {
   const kn =
     knda ||
     /\b(ide|aagide|kottide|novu|jwara|tumba|haudu|howdu|houdu|illa|hottu|hotte|thale|tale|eshtu|adakke)\b/.test(text)
+  if (deva && knda) return "mixed"
   if (knda && !deva) return "kn"
   if (deva && !knda) return "hi"
   if (kn && !hi) return "kn"
@@ -231,7 +232,7 @@ export function extractWithRules(input: {
   previous?: VisitCard | null
 }): VisitCard {
   const parsed = parseUtterance(input.transcript)
-  const previous = input.previous ?? null
+  const previous = input.previous && input.previous.household_id === input.household.id ? input.previous : null
   const fields = applyParsed(previous, parsed)
   const visitType =
     previous && !parsed.mentioned.visit_type
