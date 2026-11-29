@@ -4,7 +4,8 @@
   "scripts": {
     "dev": "next dev -H 0.0.0.0 -p 3000",
     "build": "next build",
-    "start": "next start -H 0.0.0.0 -p 3000"
+    "start": "next start -H 0.0.0.0 -p 3000",
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "dexie": "^4.2.1",
@@ -16,6 +17,7 @@
     "@types/node": "^22.19.1",
     "@types/react": "^19.1.12",
     "@types/react-dom": "^19.1.9",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.2"
   }
 }

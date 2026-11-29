@@ -1,4 +1,5 @@
 import { defaultVisitType, emptyFields, makeCard } from "../card"
+import { spellNumbers } from "../numbers"
 import { normalizeSpeech } from "../speech-text"
 import type { Household, SpeechLanguage, VisitCard, VisitFields, VisitType } from "../types"
 
@@ -66,7 +67,7 @@ function addDays(days: number): string {
 }
 
 function parseUtterance(raw: string): Parsed {
-  const text = normalizeSpeech(raw)
+  const text = spellNumbers(normalizeSpeech(raw))
   const fields = emptyFields()
   const mentioned: Mentioned = {
     bp: false,
