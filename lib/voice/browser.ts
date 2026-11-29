@@ -56,11 +56,12 @@ export function listenInBrowser(language: string): BrowserListen {
   return { stop: () => recognition.stop(), done }
 }
 
-export function speakInBrowser(text: string, language: string): void {
+export function speakInBrowser(text: string, language: string, rate = 1): void {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return
   window.speechSynthesis.cancel()
   const utterance = new SpeechSynthesisUtterance(text)
   utterance.lang = language
+  utterance.rate = rate
   const voice = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith(language.slice(0, 2)))
   if (voice) utterance.voice = voice
   window.speechSynthesis.speak(utterance)

@@ -45,6 +45,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const [extractor, setExtractor] = useState<string>("")
   const [visits, setVisits] = useState<SavedVisit[]>([])
   const [listening, setListening] = useState(false)
+  const [noMic, setNoMic] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [savedNote, setSavedNote] = useState("")
@@ -59,6 +60,8 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   useEffect(() => {
     const stored = loadUiLang()
     setUiLang(stored)
+    if (window.localStorage.getItem("ashavaani-large") === "1") document.documentElement.dataset.large = "1"
+    if (!browserSttSupported() && !gnaniConfigured) setNoMic(true)
     const savedHouses = window.localStorage.getItem("ashavaani-households")
     if (savedHouses) {
       try {
@@ -137,8 +140,9 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   async function speak(text: string, language: SpeechLanguage) {
     stopSpeaking()
     const lang = voiceLang(language)
+    const rate = window.localStorage.getItem("ashavaani-speed") === "slow" ? 0.7 : 1
     if (!gnaniConfigured) {
-      speakInBrowser(text, lang)
+      speakInBrowser(text, lang, rate)
       return
     }
     try {
@@ -491,10 +495,12 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           ))}
         </select>
         <div className="row">
-          <button type="button" id="mic" className={listening ? "mic live" : "mic"} onClick={() => void onMic()} disabled={busy || !online}>
+          <button type="button" id="mic" className={listening ? "mic live" : "mic"} aria-pressed={listening} onClick={() => void onMic()} disabled={busy || !online || noMic}>
             {listening ? copy.stop : copy.mic}
           </button>
         </div>
+        {listening ? <p id="listening-state">Listening…</p> : null}
+        {noMic ? <p id="no-mic">This browser has no microphone speech. Type the visit below.</p> : null}
         <div className="row">
           <button type="button" className="ghost" id="demo-visit-1" onClick={() => { setHouseholdId("hh-meena"); setDraft(DEMO_MEENA); void runTranscript(DEMO_MEENA, null, [], "hh-meena") }}>
             {copy.demo1}

@@ -7,7 +7,13 @@ import { loadUiLang, saveUiLang, STRINGS, type UiLang } from "@/lib/i18n"
 export default function SettingsPage() {
   const [uiLang, setUiLang] = useState<UiLang>("hi")
   const [note, setNote] = useState("")
-  useEffect(() => setUiLang(loadUiLang()), [])
+  const [large, setLarge] = useState(false)
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    setUiLang(loadUiLang())
+    setLarge(window.localStorage.getItem("ashavaani-large") === "1")
+    setSlow(window.localStorage.getItem("ashavaani-speed") === "slow")
+  }, [])
   const copy = STRINGS[uiLang]
 
   function chooseLang(lang: UiLang) {
@@ -40,6 +46,35 @@ export default function SettingsPage() {
         <button type="button" id="lang-kn" className={uiLang === "kn" ? "lang on" : "lang"} onClick={() => chooseLang("kn")}>ಕನ್ನಡ</button>
         <button type="button" id="lang-en" className={uiLang === "en" ? "lang on" : "lang"} onClick={() => chooseLang("en")}>English</button>
       </div>
+      <section className="panel">
+        <label>
+          <input
+            id="large-text"
+            type="checkbox"
+            checked={large}
+            onChange={(event) => {
+              const on = event.target.checked
+              setLarge(on)
+              window.localStorage.setItem("ashavaani-large", on ? "1" : "0")
+              document.documentElement.dataset.large = on ? "1" : ""
+            }}
+          />
+          Large text
+        </label>
+        <label>
+          <input
+            id="slow-speech"
+            type="checkbox"
+            checked={slow}
+            onChange={(event) => {
+              const on = event.target.checked
+              setSlow(on)
+              window.localStorage.setItem("ashavaani-speed", on ? "slow" : "normal")
+            }}
+          />
+          Slow read-back
+        </label>
+      </section>
       <section className="panel">
         <button type="button" className="ghost" id="reset-demo" onClick={() => void resetDemo()}>{copy.reset}</button>
         {note ? <p className="saved" id="saved-note">{note}</p> : null}

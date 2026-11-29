@@ -135,7 +135,8 @@ textarea { min-height: 96px; resize: vertical; }
 
 .mic:disabled, .primary:disabled, .ghost:disabled { opacity: 0.55; }
 
-.mic.live { background: var(--brand-dark); }
+.mic.live { background: #7f1d1d; outline: 4px solid #111; }
+html[data-large="1"] body { font-size: 1.5rem; }
 
 .primary, .ghost {
   min-height: 48px;
