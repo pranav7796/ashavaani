@@ -1,0 +1,25 @@
+{
+  "name": "ashavaani",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0 -p 3000",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p 3000",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:e2e": "node tests/offline.e2e.mjs"
+  },
+  "dependencies": {
+    "dexie": "^4.2.1",
+    "next": "^15.5.6",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "@types/react": "^19.1.12",
+    "@types/react-dom": "^19.1.9",
+    "playwright": "^1.65.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.2"
+  }
+}
