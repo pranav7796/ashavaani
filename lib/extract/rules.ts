@@ -30,7 +30,6 @@ const COMPLAINTS: { label: string; re: RegExp }[] = [
   { label: "bleeding", re: /\b(bleeding|khoon|khun|rakta)\b/ },
   { label: "convulsions", re: /\b(convulsion|convulsions|mirgi|fits|fit)\b|(?<!ka )(?<!ke )\b(daura|daure)\b/ },
   { label: "blurred vision", re: /(blurred vision|blurred|dheere dikhai|dikhai nahi|kannu malagilla)/ },
-  { label: "face or hand swelling", re: /(face swelling|hand swelling|face sujan|haath sojan|haath sujan|muka sujan|mukha sujan)/ },
   { label: "not feeding", re: /(not feeding|doodh nahi|haal nahi|feeding nahi|haalu kuduvudilla)/ },
   { label: "fast breathing", re: /(fast breathing|tez saans|saans tez|vegavaagi usir)/ },
   {
@@ -39,7 +38,7 @@ const COMPLAINTS: { label: string; re: RegExp }[] = [
   },
   { label: "stomach pain", re: /(pete dard|pet dard|pet mein dard|stomach pain|hottu novu|hotte novu)/ },
   { label: "headache", re: /(sir dard|sar dard|headache|tale novu|thale novu)/ },
-  { label: "swelling", re: /\b(sujan|soojan|swelling)\b/ },
+  { label: "face or hand swelling", re: /(face swelling|hand swelling|face sujan|haath sojan|haath sujan|muka sujan|mukha sujan|\bswelling\b|\bsujan\b|\bsoojan\b)/ },
   { label: "vomiting", re: /\b(ulti|vomiting)\b/ },
   { label: "dizziness", re: /\b(chakkar|dizziness|dizzy)\b/ },
 ]

@@ -51,6 +51,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const [savedNote, setSavedNote] = useState("")
   const [pending, setPending] = useState(0)
   const [online, setOnline] = useState(true)
+  const [syncedToast, setSyncedToast] = useState(false)
   const stopRef = useRef<(() => void) | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const revision = useRef(0)
@@ -106,8 +107,10 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
         const data = (await response.json()) as { ids?: string[] }
         await markSynced(data.ids ?? [])
         if (stop || revision.current !== seen) return
-        setPending((await listPending()).length)
+        const left = (await listPending()).length
+        setPending(left)
         setVisits(await listToday())
+        if (left === 0) setSyncedToast(true)
       } catch {
         const waiting = await listPending().catch(() => [])
         if (!stop && revision.current === seen) setPending(waiting.length)
@@ -121,13 +124,18 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       void syncNow()
     }
     const onOffline = () => setOnline(false)
+    const onFocus = () => void syncNow()
     window.addEventListener("online", onOnline)
     window.addEventListener("offline", onOffline)
+    window.addEventListener("focus", onFocus)
+    document.addEventListener("visibilitychange", onFocus)
     const timer = window.setInterval(() => void syncNow(), 5000)
     return () => {
       stop = true
       window.removeEventListener("online", onOnline)
       window.removeEventListener("offline", onOffline)
+      window.removeEventListener("focus", onFocus)
+      document.removeEventListener("visibilitychange", onFocus)
       window.clearInterval(timer)
     }
   }, [])
@@ -273,7 +281,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ transcript: clean, household_id: nextHouseholdId, previous }),
-            signal: AbortSignal.timeout(4000),
+            signal: AbortSignal.timeout(3000),
           })
           const data = (await response.json()) as { message?: string; extractor?: string; card?: VisitCard }
           if (response.ok && data.card) {
@@ -299,7 +307,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       setCard(nextCard)
       setExtractor(nextExtractor)
       setUtterances([...priorLines, clean])
-      if (navigator.onLine) void speak(nextCard.readback, nextCard.language)
+      void speak(nextCard.readback, nextCard.language)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not read that")
     } finally {
@@ -311,10 +319,6 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
     if (stopRef.current) {
       stopRef.current()
       stopRef.current = null
-      return
-    }
-    if (!navigator.onLine) {
-      setError("Speech needs a network. Type the visit instead.")
       return
     }
     setError("")
@@ -345,7 +349,13 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       await runTranscript(heard, card, utterances)
     } catch (cause) {
       stopRef.current = null
-      setError(cause instanceof Error ? cause.message : "Microphone failed. Type the transcript instead.")
+      const message = cause instanceof Error ? cause.message : ""
+      if (!navigator.onLine || /network/i.test(message)) {
+        setError("Offline: type the visit or use on-device dictation")
+        document.getElementById("transcript")?.focus()
+      } else {
+        setError(message || "Microphone failed. Type the transcript instead.")
+      }
     } finally {
       setListening(false)
     }
@@ -405,6 +415,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       <header className="top">
         <div className="title-row">
           <h1>AshaVaani</h1>
+          <span id="net-status" className={online ? "net on" : "net off"}>{online ? "Online" : "Offline"}</span>
           {pending > 0 ? <span className="badge" id="pending-sync">{pending} pending</span> : null}
         </div>
         <p id="greeting">{copy.greeting}</p>
@@ -426,6 +437,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       {gnaniConfigured ? null : <div className="notice">Gnani key not set, using browser voice. {copy.speechNote}</div>}
       {online ? null : <div className="notice" id="offline-note">{copy.offlinePending} {copy.speechNote}</div>}
       {error ? <div className="error">{error}</div> : null}
+      {syncedToast ? <p className="saved" id="synced-toast">Synced ✓</p> : null}
       {savedNote ? <div className="saved" id="saved-note">{savedNote}</div> : null}
 
       <section className="panel">

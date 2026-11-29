@@ -1,4 +1,4 @@
-const CACHE = "ashavaani-v2"
+const CACHE = "ashavaani-v3"
 
 async function store(cache, url) {
   const response = await fetch(url, { cache: "no-store" })
@@ -11,7 +11,7 @@ async function store(cache, url) {
 
 async function cacheShell() {
   const cache = await caches.open(CACHE)
-  const pages = ["/", "/supervisor"]
+  const pages = ["/", "/history", "/settings", "/supervisor"]
   for (const page of pages) {
     try {
       await store(cache, page)

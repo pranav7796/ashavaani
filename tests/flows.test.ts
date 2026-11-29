@@ -44,6 +44,19 @@ test("Kannada visit reads back in Kannada", () => {
   assert.match(card.readback, /tuka 62 kg/)
 })
 
+test("six months pregnant with BP 150 and swelling is high risk", () => {
+  const card = extractWithRules({
+    transcript: "BP 150 by 100, 6 months pregnant, swelling",
+    household: meena,
+  })
+  assert.equal(card.fields.bp_systolic, 150)
+  assert.equal(card.fields.bp_diastolic, 100)
+  assert.equal(card.fields.pregnancy_week, 24)
+  assert.equal(card.high_risk.flag, true)
+  assert.ok(card.high_risk.reasons.some((reason) => reason.includes("140/90")))
+  assert.ok(card.high_risk.reasons.some((reason) => reason.includes("Swelling")))
+})
+
 test("English visit reads back in English", () => {
   const card = extractWithRules({
     transcript: "weight 58 kg, gave iron tablets, stomach pain",

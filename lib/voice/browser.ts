@@ -62,7 +62,10 @@ export function speakInBrowser(text: string, language: string, rate = 1): void {
   const utterance = new SpeechSynthesisUtterance(text)
   utterance.lang = language
   utterance.rate = rate
-  const voice = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith(language.slice(0, 2)))
-  if (voice) utterance.voice = voice
+  const voices = window.speechSynthesis.getVoices()
+  const local = voices.find((item) => item.localService && item.lang.toLowerCase().startsWith(language.slice(0, 2)))
+  const anyLocal = voices.find((item) => item.localService)
+  const chosen = local ?? anyLocal
+  if (chosen) utterance.voice = chosen
   window.speechSynthesis.speak(utterance)
 }
