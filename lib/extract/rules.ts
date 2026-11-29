@@ -29,6 +29,10 @@ const COMPLAINTS: { label: string; re: RegExp }[] = [
   { label: "fever", re: /\b(bukhaar|bukhar|fever|jwara|jwar)\b/ },
   { label: "bleeding", re: /\b(bleeding|khoon|khun|rakta)\b/ },
   { label: "convulsions", re: /\b(convulsion|convulsions|mirgi|fits|fit)\b|(?<!ka )(?<!ke )\b(daura|daure)\b/ },
+  { label: "blurred vision", re: /(blurred vision|blurred|dheere dikhai|dikhai nahi|kannu malagilla)/ },
+  { label: "face or hand swelling", re: /(face swelling|hand swelling|face sujan|haath sojan|haath sujan|muka sujan|mukha sujan)/ },
+  { label: "not feeding", re: /(not feeding|doodh nahi|haal nahi|feeding nahi|haalu kuduvudilla)/ },
+  { label: "fast breathing", re: /(fast breathing|tez saans|saans tez|vegavaagi usir)/ },
   {
     label: "reduced fetal movement",
     re: /(fetal movement|reduced movement|baby hil|baby move|baby chal|hil nahi|movement kam|movement nahi|movement nahin|chal nahi|kick nahi|bachcha nahi hil)/,

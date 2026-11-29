@@ -6,13 +6,14 @@ import { listPending, listToday, markSynced, saveVisit } from "@/lib/db"
 import { extractWithRules } from "@/lib/extract/rules"
 import { fhirBundle } from "@/lib/fhir"
 import { dueHouseholds, dueNames } from "@/lib/due"
+import { parseNewHousehold, type HouseholdDraft } from "@/lib/household-draft"
 import { DEMO_VILLAGE, DEMO_WORKER, HOUSEHOLDS, householdById, householdLabel } from "@/lib/households"
 import { loadUiLang, saveUiLang, STRINGS, type UiLang } from "@/lib/i18n"
 import { parseIntent } from "@/lib/intent"
 import { makeCard } from "@/lib/card"
-import { DANGER_SIGNS, REFER_TO_PHC } from "@/lib/risk"
+import { CHECKLIST_SOURCE, DANGER_SIGNS, REFER_TO_PHC } from "@/lib/risk"
 import { shareText } from "@/lib/share"
-import type { SavedVisit, SpeechLanguage, VisitCard, VisitFields } from "@/lib/types"
+import type { Household, SavedVisit, SpeechLanguage, VisitCard, VisitFields } from "@/lib/types"
 import { browserSttSupported, listenInBrowser, speakInBrowser } from "@/lib/voice/browser"
 import { openWavRecorder } from "@/lib/voice/record"
 
@@ -36,6 +37,8 @@ const DEMO_RAMESH = "TB follow up, 3 doses missed, haemoptysis"
 export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) {
   const [householdId, setHouseholdId] = useState(HOUSEHOLDS[0]?.id ?? "")
   const [uiLang, setUiLang] = useState<UiLang>("hi")
+  const [extraHouseholds, setExtraHouseholds] = useState<Household[]>([])
+  const [houseDraft, setHouseDraft] = useState<HouseholdDraft | null>(null)
   const [draft, setDraft] = useState("")
   const [utterances, setUtterances] = useState<string[]>([])
   const [card, setCard] = useState<VisitCard | null>(null)
@@ -55,6 +58,14 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   useEffect(() => {
     const stored = loadUiLang()
     setUiLang(stored)
+    const savedHouses = window.localStorage.getItem("ashavaani-households")
+    if (savedHouses) {
+      try {
+        setExtraHouseholds(JSON.parse(savedHouses) as Household[])
+      } catch {
+        setExtraHouseholds([])
+      }
+    }
     if (!window.sessionStorage.getItem("ashavaani-greeted")) {
       window.sessionStorage.setItem("ashavaani-greeted", "1")
       if (navigator.onLine) speakInBrowser(STRINGS[stored].greeting, stored === "kn" ? "kn-IN" : stored === "en" ? "en-IN" : "hi-IN")
@@ -177,7 +188,36 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       setError("No speech heard. Type the visit below.")
       return
     }
-    const intent = parseIntent(clean)
+    const allHouseholds = [...extraHouseholds, ...HOUSEHOLDS]
+    const intent = parseIntent(clean, allHouseholds)
+    const freshHouse = parseNewHousehold(clean)
+    if (freshHouse) {
+      setHouseDraft(freshHouse)
+      setSavedNote(freshHouse.readback)
+      void speak(freshHouse.readback, "hi")
+      return
+    }
+    if (intent.kind === "confirm" && houseDraft) {
+      const created: Household = {
+        id: `hh-${houseDraft.name.toLowerCase()}-${Date.now()}`,
+        name: houseDraft.name,
+        age: 25,
+        village: DEMO_VILLAGE,
+        status: houseDraft.pregnant ? "pregnant" : "general",
+        pregnant: houseDraft.pregnant,
+        pregnancy_week: houseDraft.pregnancy_week,
+        note: houseDraft.ward ? `ward ${houseDraft.ward}` : "new household",
+        ward: houseDraft.ward,
+      }
+      const next = [created, ...extraHouseholds]
+      setExtraHouseholds(next)
+      window.localStorage.setItem("ashavaani-households", JSON.stringify(next))
+      setHouseholdId(created.id)
+      setHouseDraft(null)
+      setCard(null)
+      setSavedNote(`${created.name} ghar save ho gaya.`)
+      return
+    }
     if (intent.kind === "pending") {
       const waiting = await listPending()
       const line = STRINGS[uiLang].pendingAnswer(waiting.length)
@@ -206,7 +246,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
     }
     const nextHouseholdId = householdOverride ?? intent.householdId ?? householdId
     if (nextHouseholdId !== householdId) setHouseholdId(nextHouseholdId)
-    const household = householdById(nextHouseholdId)
+    const household = allHouseholds.find((item) => item.id === nextHouseholdId)
     const previous = currentCard && currentCard.household_id === nextHouseholdId ? currentCard : null
     const priorLines = previous ? lines : []
     if (!household) {
@@ -296,9 +336,10 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   }
 
   const copy = STRINGS[uiLang]
-  const ordered = dueHouseholds(HOUSEHOLDS, visits)
+  const allHouseholds = [...extraHouseholds, ...HOUSEHOLDS]
+  const ordered = dueHouseholds(allHouseholds, visits)
   const dueRows = ordered.filter((row) => row.kind === "today" || row.kind === "overdue")
-  const household = householdById(householdId) ?? ordered[0]?.household ?? HOUSEHOLDS[0]
+  const household = allHouseholds.find((item) => item.id === householdId) ?? ordered[0]?.household ?? HOUSEHOLDS[0]
   const fields: VisitFields | null = card?.fields ?? null
 
   function chooseLang(lang: UiLang) {
@@ -308,7 +349,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
 
   function editCard(patch: Partial<VisitFields>) {
     if (!card) return
-    const owner = householdById(card.household_id)
+    const owner = allHouseholds.find((item) => item.id === card.household_id)
     if (!owner) return
     const nextFields: VisitFields = {
       ...card.fields,
@@ -383,12 +424,21 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
             )
           })}
         </ul>
-        <p className="fine">{REFER_TO_PHC}</p>
+        <p className="fine" id="checklist-source">{CHECKLIST_SOURCE} {REFER_TO_PHC}</p>
       </section>
 
       <section className="panel" id="due-list">
         <h2>Aaj ke visit</h2>
-        {dueRows.length === 0 ? <p className="fine">Aaj koi ghar due nahi.</p> : null}
+        {houseDraft ? (
+        <section className="panel" id="new-household">
+          <h2>Naya ghar</h2>
+          <p className="readback" id="house-readback">{houseDraft.readback}</p>
+          <button type="button" className="primary" id="confirm-household" onClick={() => void runTranscript("haan", null, [])}>
+            Sahi hai
+          </button>
+        </section>
+      ) : null}
+      {dueRows.length === 0 ? <p className="fine">Aaj koi ghar due nahi.</p> : null}
         <ul className="visits">
           {dueRows.map((row) => (
             <li key={row.household.id}>
@@ -472,7 +522,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       {card && fields ? (
         <section className="panel" aria-live="polite">
           <h2>Visit card</h2>
-          {card.high_risk.flag ? <div className="risk-flag">{card.high_risk.message}</div> : <div className="calm">No danger sign on the checklist.</div>}
+          {card.high_risk.flag ? <div className="risk-flag" id="fired-rules">{card.high_risk.message}. {card.high_risk.reasons.join(", ")}</div> : <div className="calm">No danger sign on the checklist.</div>}
           <p>{card.household_name} · {card.visit_type} · {card.language}</p>
           <p className="fine">{household?.pregnant ? `pregnant, ${household.pregnancy_week} weeks` : household?.note}</p>
           <label htmlFor="field-sys">BP</label>
