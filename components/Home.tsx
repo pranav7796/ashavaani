@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react"
 import { AshaNav } from "@/components/BottomNav"
 import { Icon } from "@/components/Icon"
 import { LangSwitch } from "@/components/LangSwitch"
+import { OfflineBanner } from "@/components/OfflineBanner"
 import { ModeSwitch } from "@/components/ModeSwitch"
+import { resetDemo } from "@/lib/demo-reset"
 import { formatComplaints } from "@/lib/complaints"
 import { listPending, listToday, markSynced, saveVisit } from "@/lib/db"
 import { applyLargeText } from "@/lib/display"
@@ -465,6 +467,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
         <LangSwitch lang={uiLang} onChange={chooseLang} />
         <h1 className="hello" id="greeting">{HELLO[uiLang]}</h1>
       </header>
+      <OfflineBanner />
 
       {online ? null : <div className="notice" id="offline-note">{copy.offlinePending} {copy.speechNote}</div>}
       {error ? <div className="error">{error}</div> : null}
@@ -684,6 +687,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       </details>
 
       <p className="demo-strip"><strong>DEMO</strong> fictional households, not real patients. No Aadhaar. {DEMO_VILLAGE}.{gnaniConfigured ? "" : " Browser voice."}</p>
+      <button type="button" className="ghost wide" id="demo-reset" onClick={() => void resetDemo()}>Demo reset</button>
       <div className="row"><ModeSwitch current="asha" /></div>
       <AshaNav current="home" />
     </main>

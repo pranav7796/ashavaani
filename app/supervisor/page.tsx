@@ -1,4 +1,5 @@
 import { AshaNav } from "@/components/BottomNav"
+import { LiveEscalations } from "@/components/LiveEscalations"
 import { lastSyncAt, listQueries, listSyncedToday } from "@/lib/server/store"
 import { DEMO_VILLAGE } from "@/lib/households"
 import { REFER_TO_PHC } from "@/lib/risk"
@@ -77,20 +78,16 @@ export default async function SupervisorPage({
           ))}
         </ul>
       </section>
-      <section className="panel" id="supervisor-escalations">
-        <h2>Patient escalations</h2>
-        {escalations.length === 0 ? <p className="fine">No escalations today.</p> : null}
-        <ul className="visits">
-          {escalations.map((row) => (
-            <li key={row.id}>
-              <strong>{row.household_name}</strong>
-              <span className={`tag level-${row.triage.level}`}>{row.triage.level}</span>
-              <div className="meta">{row.status} · {row.text}</div>
-              {row.triage.reasons.length > 0 ? <div className="meta">{row.triage.reasons.join(", ")}</div> : null}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <LiveEscalations
+        initial={escalations.map((row) => ({
+          id: row.id,
+          household_name: row.household_name,
+          level: row.triage.level,
+          status: row.status,
+          text: row.text,
+          reasons: row.triage.reasons,
+        }))}
+      />
       <AshaNav current="supervisor" />
     </main>
   )

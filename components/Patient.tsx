@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { PatientNav } from "@/components/BottomNav"
 import { Icon, type IconName } from "@/components/Icon"
 import { LangSwitch } from "@/components/LangSwitch"
+import { OfflineBanner } from "@/components/OfflineBanner"
 import { ModeSwitch } from "@/components/ModeSwitch"
 import { localISO } from "@/lib/due"
 import { HOUSEHOLDS, householdById, householdLabel } from "@/lib/households"
@@ -324,6 +325,7 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
   const tiles = who ? tilesFor(who) : []
 
   const header = (
+    <>
     <header className="top">
       <div className="title-row">
         <p className="brand">AshaVaani</p>
@@ -336,6 +338,8 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
       </div>
       <LangSwitch lang={lang} onChange={chooseLang} />
     </header>
+    <OfflineBanner />
+    </>
   )
 
   if (!ready) return <main className="app">{header}<PatientNav lang={lang} current="ask" /></main>

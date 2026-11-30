@@ -6,13 +6,12 @@ import { Icon } from "@/components/Icon"
 import { LangSwitch } from "@/components/LangSwitch"
 import { ModeSwitch } from "@/components/ModeSwitch"
 import { applyLargeText } from "@/lib/display"
-import { clearLocalVisits } from "@/lib/db"
+import { resetDemo } from "@/lib/demo-reset"
 import { loadUiLang, saveUiLang, STRINGS, type UiLang } from "@/lib/i18n"
 import { loadMode, type AppMode } from "@/lib/mode"
 
 export default function SettingsPage() {
   const [uiLang, setUiLang] = useState<UiLang>("hi")
-  const [note, setNote] = useState("")
   const [large, setLarge] = useState(false)
   const [slow, setSlow] = useState(false)
   const [mode, setMode] = useState<AppMode>("asha")
@@ -28,23 +27,6 @@ export default function SettingsPage() {
   function chooseLang(lang: UiLang) {
     setUiLang(lang)
     saveUiLang(lang)
-  }
-
-  async function resetDemo() {
-    try {
-      await clearLocalVisits()
-      for (const key of Object.keys(window.localStorage)) {
-        if (key === "ashavaani-patient-queue" || key.startsWith("ashavaani-meds-")) window.localStorage.removeItem(key)
-      }
-      if (navigator.onLine) {
-        await fetch("/api/demo/reset", { method: "POST" })
-        await new Promise((resolve) => window.setTimeout(resolve, 400))
-        await fetch("/api/demo/reset", { method: "POST" })
-      }
-      setNote(copy.resetDone)
-    } catch {
-      setNote(copy.resetDone)
-    }
   }
 
   const words = SETTINGS_WORDS[uiLang]
@@ -94,8 +76,7 @@ export default function SettingsPage() {
       </section>
 
       <section className="panel">
-        <button type="button" className="ghost wide" id="reset-demo" onClick={() => void resetDemo()}>{copy.reset}</button>
-        {note ? <p className="saved" id="saved-note">{note}</p> : null}
+        <button type="button" className="ghost wide" id="reset-demo" onClick={() => void resetDemo()}>Demo reset</button>
       </section>
       <p className="foot" id="disclaimer">{copy.disclaimer}</p>
       {mode === "patient" ? <PatientNav lang={uiLang} current="settings" /> : <AshaNav current="settings" />}
