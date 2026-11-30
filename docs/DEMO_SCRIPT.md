@@ -18,8 +18,8 @@ The visit sentence is English, so the read-back on the black panel ends **Is thi
 | 0:52–1:02 | Saved. Badge **1 pending**. | Say it, or tap **Save karo**. | Sahi hai | Saved on the phone. One visit waiting. |
 | 1:02–1:12 | Airplane mode switches **off**, on camera. | Turn airplane mode off. Do not tap sync. | — | Signal back. |
 | 1:12–1:22 | Header **Online**. Toast **Synced ✓**. Badge gone. | None. Wait. | — | It syncs itself. |
-| 1:22–1:30 | Supervisor. The visit with **Refer to PHC today**. | Tap **Supervisor**. | — | The supervisor sees the flag. |
-| 1:30–1:36 | Home. **Aaj ke visit**. | Tap **ASHA**. | aaj kiske ghar jaana hai | Who is due today. |
+| 1:22–1:30 | Supervisor. The visit with **Refer to PHC today**. | Tap **Supervisor** in the bottom bar. | — | The supervisor sees the flag. |
+| 1:30–1:36 | Home. **Aaj ke visit**. Bottom bar: Home, History, Supervisor, Settings. | Tap **Home**. | aaj kiske ghar jaana hai | Who is due today. |
 | 1:36–1:46 | Meena card, then weight **56**. | Two lines. | BP 140 by 90, weight 58 kilo. Then: weight 56 hai | One correction. The rest stays. |
 | 1:46–1:52 | Read-back ends **Sari ide?** | Tap **ಕನ್ನಡ** if you want the chip, then speak. | BP 150 by 100, weight 62 kilo, iron tablet kottide | Same loop in Kannada. |
 | 1:52–1:58 | **Patient / family**. Pick **Meena Devi**. DEMO, no login. | Tap **Patient / family**, then Meena. | — | Same phone. Meena's family. |

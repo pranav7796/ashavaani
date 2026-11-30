@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { AshaNav } from "@/components/BottomNav"
 import { ModeSwitch } from "@/components/ModeSwitch"
 import { applyLargeText } from "@/lib/display"
 import { clearEscalations, clearLocalVisits, clearSavedCards } from "@/lib/db"
@@ -44,7 +45,6 @@ export default function SettingsPage() {
     <main className="app">
       <header className="top">
         <h1>{copy.settings}</h1>
-        <p><a href="/">AshaVaani</a></p>
       </header>
       <ModeSwitch current="asha" />
       <div className="row" id="language-switch">
@@ -86,6 +86,7 @@ export default function SettingsPage() {
         {note ? <p className="saved" id="saved-note">{note}</p> : null}
       </section>
       <p className="notice" id="disclaimer">{copy.disclaimer}</p>
+      <AshaNav current="settings" />
     </main>
   )
 }

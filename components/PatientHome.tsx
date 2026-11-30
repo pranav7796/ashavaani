@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { PatientNav } from "@/components/BottomNav"
 import { ModeSwitch } from "@/components/ModeSwitch"
 import { listEscalations, listPendingEscalations, listSavedCards, saveCardRef, saveEscalation, type SavedCardRef } from "@/lib/db"
 import { ESCALATION_NOTICE, type Escalation } from "@/lib/escalation"
@@ -180,8 +181,8 @@ export default function PatientHome() {
           <span id="net-status" className={online ? "net on" : "net off"}>{online ? "Online" : "Offline"}</span>
           {pending > 0 ? <span className="badge" id="patient-pending">{pending} pending</span> : null}
         </div>
-        <p id="patient-greeting">Patient / family · demo</p>
         <ModeSwitch current="patient" />
+        <p id="patient-greeting">Patient / family · demo</p>
       </header>
       <div className="banner">DEMO DATA — fictional households, not real patients. No Aadhaar. No phone number.</div>
       <div className="row" id="language-switch">
@@ -228,7 +229,7 @@ export default function PatientHome() {
 
           <section className="panel">
             <h2>Tell your ASHA</h2>
-            <button type="button" id="patient-mic" className={listening ? "mic live" : "mic"} disabled={!online || listening} onClick={() => void onMic()}>
+            <button type="button" id="patient-mic" data-state={listening ? "listening" : "idle"} className="mic" disabled={!online || listening} onClick={() => void onMic()}>
               {listening ? copy.stop : copy.mic}
             </button>
             <form
@@ -286,6 +287,7 @@ export default function PatientHome() {
         </section>
       ) : null}
       <p className="notice" id="disclaimer">{copy.disclaimer}</p>
+      <PatientNav />
     </main>
   )
 }
