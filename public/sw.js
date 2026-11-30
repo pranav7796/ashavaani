@@ -11,7 +11,7 @@ async function store(cache, url) {
 
 async function cacheShell() {
   const cache = await caches.open(CACHE)
-  const pages = ["/", "/history", "/settings", "/supervisor"]
+  const pages = ["/", "/patient", "/history", "/settings", "/supervisor", "/inbox"]
   for (const page of pages) {
     try {
       await store(cache, page)
@@ -67,7 +67,7 @@ self.addEventListener("fetch", (event) => {
         const cached = (await caches.match(request, { ignoreVary: true })) || (await caches.match(url.pathname))
         if (cached) return cached
         if (request.mode === "navigate") {
-          const page = await caches.match(url.pathname === "/supervisor" ? "/supervisor" : "/")
+          const page = await caches.match(["/supervisor", "/patient", "/inbox"].includes(url.pathname) ? url.pathname : "/")
           if (page) return page
         }
         return new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } })

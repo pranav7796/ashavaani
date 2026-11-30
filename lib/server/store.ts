@@ -1,6 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { formatComplaints } from "../complaints"
+import type { PatientQuery, QueryStatus } from "../triage/types"
 import type { SavedVisit } from "../types"
 
 export type StoredVisit = {
@@ -59,7 +60,16 @@ function openSqlite(): SqliteDb | null {
         risk_message TEXT NOT NULL,
         reasons TEXT NOT NULL,
         payload TEXT NOT NULL
-      )
+      );
+      CREATE TABLE IF NOT EXISTS queries (
+        id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        household_id TEXT NOT NULL,
+        level TEXT NOT NULL,
+        status TEXT NOT NULL,
+        payload TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS queries_household ON queries (household_id, created_at)
     `)
     return next
   } catch {
@@ -70,7 +80,10 @@ function openSqlite(): SqliteDb | null {
 function ready(): void {
   if (database || memory) return
   database = openSqlite()
-  if (!database) memory = new Map()
+  if (!database) {
+    memory = new Map()
+    memoryQueries = new Map()
+  }
 }
 
 function rowFrom(visit: SavedVisit): StoredVisit {
@@ -183,3 +196,87 @@ export function lastSyncAt(): string | null {
 }
 
 let memorySync: string | null = null
+
+let memoryQueries: Map<string, PatientQuery> | null = null
+
+/** Insert or replace by id, so a message the phone resends after going offline is stored once. */
+export function upsertQuery(query: PatientQuery): void {
+  ready()
+  if (memoryQueries) {
+    memoryQueries.set(query.id, query)
+    return
+  }
+  database!
+    .prepare(
+      `INSERT INTO queries (id, created_at, household_id, level, status, payload) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET level = excluded.level, status = excluded.status, payload = excluded.payload`,
+    )
+    .run(query.id, query.created_at, query.household_id, query.triage.level, query.status, JSON.stringify(query))
+}
+
+export function getQuery(id: string): PatientQuery | null {
+  ready()
+  if (memoryQueries) return memoryQueries.get(id) ?? null
+  const row = database!.prepare("SELECT payload FROM queries WHERE id = ?").get(id) as { payload?: string } | undefined
+  if (!row?.payload) return null
+  try {
+    return JSON.parse(row.payload) as PatientQuery
+  } catch {
+    return null
+  }
+}
+
+/** Newest first. Filter by household, or by a start time. */
+export function listQueries(filter: { householdId?: string; since?: string; limit?: number } = {}): PatientQuery[] {
+  ready()
+  const limit = filter.limit ?? 200
+  if (memoryQueries) {
+    return [...memoryQueries.values()]
+      .filter((query) => (!filter.householdId || query.household_id === filter.householdId) && (!filter.since || query.created_at >= filter.since))
+      .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+      .slice(0, limit)
+  }
+  const where: string[] = []
+  const args: (string | number)[] = []
+  if (filter.householdId) {
+    where.push("household_id = ?")
+    args.push(filter.householdId)
+  }
+  if (filter.since) {
+    where.push("created_at >= ?")
+    args.push(filter.since)
+  }
+  const rows = database!
+    .prepare(`SELECT payload FROM queries ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY created_at DESC LIMIT ?`)
+    .all(...args, limit) as unknown as { payload: string }[]
+  return rows.flatMap((row) => {
+    try {
+      return [JSON.parse(row.payload) as PatientQuery]
+    } catch {
+      return []
+    }
+  })
+}
+
+export function updateQuery(id: string, change: { status?: QueryStatus; escalate?: boolean }): PatientQuery | null {
+  const query = getQuery(id)
+  if (!query) return null
+  const next: PatientQuery = { ...query, updated_at: new Date().toISOString() }
+  if (change.status) next.status = change.status
+  if (change.escalate && query.triage.level === "self_care") {
+    next.asha_escalated = true
+    next.status = "open"
+    next.triage = { ...query.triage, level: "visit", notify: "this_week", reasons: [...query.triage.reasons, "ASHA moved this to a visit"] }
+  }
+  upsertQuery(next)
+  return next
+}
+
+export function deleteAllQueries(): void {
+  ready()
+  if (memoryQueries) {
+    memoryQueries.clear()
+    return
+  }
+  database!.prepare("DELETE FROM queries").run()
+}

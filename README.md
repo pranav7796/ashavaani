@@ -44,6 +44,30 @@ One tap switches Hindi, Kannada, and English. The choice is remembered. Read-bac
 - Large text and slow read-back in Settings. Typing works when the mic is unavailable.
 - Share a flagged visit, or download FHIR-like JSON. No Aadhaar and no phone numbers.
 
+## Patient mode and the ASHA inbox
+
+Two modes share one app. Switch in **Settings → Mode**, or with the links at the top of each screen.
+
+- **Patient / family** (`/patient`). The patient or a family member speaks or types a symptom or question in Hindi, Kannada, or English. AshaVaani triages it, answers routine questions, and tells the ASHA only when she is needed. The screen also has a **Call 108** button, today's medicines to tick off, the next check-up or vaccine date, and each question's status ("ASHA told", "ASHA has seen it").
+- **ASHA worker** (`/`, unchanged). The header links to the **Patient inbox** (`/inbox`) and shows how many patients need her now.
+
+Each message gets one of four levels:
+
+| Level | When | Patient is told | ASHA sees it |
+| --- | --- | --- | --- |
+| Emergency | A danger sign from the checklist, or breathing trouble, fainting, chest pain, severe stomach pain, leaking fluid, thoughts of self-harm | Go to the PHC now, call 108 (or Tele-MANAS 14416) | **Need you now** |
+| Urgent | Fever in pregnancy or after delivery, baby looks yellow, or the AI suspects danger | Get seen today | **Need you now** |
+| Visit | A symptom with no written answer, a request for the ASHA, or a message nobody understood | ASHA will visit this week | **Visit this week** |
+| Self-care | A routine question with a written answer (iron, calcium, food, early nausea, common discomforts, check-ups, breastfeeding, newborn care, mother's care, vaccines, TB medicine) | That answer | **Answered by AshaVaani**, where she can move it to a visit |
+
+How a level is decided (`lib/triage/`):
+
+1. **Rules first, on the phone.** `triageWithRules` reuses the visit parser and danger-sign checklist, so emergency advice shows even offline. Offline questions wait on the phone and go to the ASHA when the network returns.
+2. **Written answers only.** Every answer comes from `lib/triage/content.ts`. The LLM never writes advice.
+3. **The LLM can only raise a level.** With `LLM_API_KEY` set, the server also asks the LLM to read the message. It can raise the level and add a reason for the ASHA. It can pick a topic only when the rules matched nothing, and only if it reports no symptoms and no danger. If the LLM fails, the rules result stands.
+
+**Before real patients use this:** the answers and rules in `lib/triage/` are a draft. A medical officer must review them, and a native speaker must review the Hindi and Kannada. There is no patient login: the demo picks a household from a list, and anyone can read any demo household's questions. A real deployment needs sign-in, consent under the DPDP Act, and a check of whether the triage counts as a medical device under CDSCO rules. The ASHA sees new cases when she opens the app (the badge refreshes every 15 seconds); there are no push notifications yet.
+
 ## What works with no keys
 
 The typed visit, the built-in parser, the danger-sign checklist, on-phone save, offline reload after one online load, sync, and the supervisor page all work with no `.env`.

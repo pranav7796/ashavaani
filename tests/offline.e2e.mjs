@@ -3,7 +3,7 @@ import fs from "node:fs"
 
 const base = process.env.E2E_BASE || "http://127.0.0.1:3010"
 const chrome = process.env.CHROME_PATH || "/usr/local/bin/google-chrome"
-const shots = "/opt/cursor/artifacts"
+const shots = process.env.E2E_SHOTS || "/opt/cursor/artifacts"
 fs.mkdirSync(shots, { recursive: true })
 
 const browser = await chromium.launch({ executablePath: chrome, headless: true })

@@ -10,6 +10,7 @@ import { parseNewHousehold, type HouseholdDraft } from "@/lib/household-draft"
 import { DEMO_VILLAGE, DEMO_WORKER, HOUSEHOLDS, householdById, householdLabel } from "@/lib/households"
 import { loadUiLang, saveUiLang, STRINGS, type UiLang } from "@/lib/i18n"
 import { parseIntent } from "@/lib/intent"
+import { loadMode } from "@/lib/mode"
 import { makeCard } from "@/lib/card"
 import { CHECKLIST_SOURCE, DANGER_SIGNS, REFER_TO_PHC } from "@/lib/risk"
 import { shareText } from "@/lib/share"
@@ -57,6 +58,30 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const revision = useRef(0)
   const correctionsRef = useRef<Correction[]>([])
   const pauseSync = useRef(false)
+  const [inbox, setInbox] = useState<{ now: number; this_week: number } | null>(null)
+
+  useEffect(() => {
+    if (loadMode() === "patient") window.location.replace("/patient")
+  }, [])
+
+  useEffect(() => {
+    let stop = false
+    async function load() {
+      if (!navigator.onLine) return
+      try {
+        const response = await fetch("/api/asha/queries", { signal: AbortSignal.timeout(5000) })
+        if (response.ok && !stop) setInbox((await response.json()) as { now: number; this_week: number })
+      } catch {
+        /* the badge waits for the next try */
+      }
+    }
+    void load()
+    const timer = window.setInterval(() => void load(), 15000)
+    return () => {
+      stop = true
+      window.clearInterval(timer)
+    }
+  }, [])
 
   useEffect(() => {
     const stored = loadUiLang()
@@ -425,6 +450,14 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           <a href="/settings">{copy.settings}</a>
           {" · "}
           <a href="/supervisor">Supervisor</a>
+          {" · "}
+          <a href="/inbox" id="inbox-link">
+            Patient inbox
+            {inbox && inbox.now > 0 ? <span className="tag level-emergency ask-badge" id="inbox-now-count">{inbox.now} now</span> : null}
+            {inbox && inbox.this_week > 0 ? <span className="tag level-visit ask-badge">{inbox.this_week} visit</span> : null}
+          </a>
+          {" · "}
+          <a href="/patient">Patient mode</a>
         </p>
       </header>
 
