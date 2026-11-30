@@ -4,6 +4,8 @@ import type { SavedVisit } from "@/lib/types"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
+// Patient questions go through /api/patient/messages, not this route.
+
 function asVisit(value: unknown): SavedVisit | null {
   if (!value || typeof value !== "object") return null
   const visit = value as SavedVisit

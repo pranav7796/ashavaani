@@ -58,6 +58,9 @@ function symptomLevel(symptom: string, household: Household): TriageLevel {
   return "visit"
 }
 
+/** Worry is the ASHA's to answer, whatever else the message asks. */
+const WORRY = /worried|\bworry\b|chinta|चिंता|ಚಿಂತ|pareshan|pareshaan|dar lag|darr lag|chinte|anxiety|scared/i
+
 const BABY = /\b(baby|bachcha|bachche|bacchi|bachchi|shishu|navjaat|newborn|munna|munni|magu|maguvige)\b/
 
 /** "khoon ki kami" means anaemia and "khoon ki jaanch" a blood test, not bleeding. */
@@ -144,7 +147,7 @@ export function triageWithRules(input: { text: string; household: Household; lan
     level = "emergency"
   }
 
-  const topic = matchTopic(text, input.household)
+  const topic = matchTopic(text, input.household, raw)
   const covered = topic?.covers && topic.covers.when(input.household) ? topic.covers.symptoms : []
   for (const symptom of symptoms) {
     if (covered.includes(symptom)) continue
@@ -152,9 +155,13 @@ export function triageWithRules(input: { text: string; household: Household; lan
     if (level !== "emergency") reasons.push(`Symptom: ${symptom}`)
     level = higher(level, symptomLevel(symptom, input.household))
   }
-  if (topic?.id === "asha_request") {
+  if (topic?.minLevel) {
+    level = higher(level, topic.minLevel)
+    reasons.push(topic.title)
+  }
+  if (WORRY.test(text) || WORRY.test(raw)) {
     level = higher(level, "visit")
-    reasons.push("Asked for the ASHA")
+    reasons.push("Patient is worried")
   }
 
   const unmatched = level === "self_care" && !topic

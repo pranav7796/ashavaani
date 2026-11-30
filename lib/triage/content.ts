@@ -19,6 +19,12 @@ export type Topic = {
   audience: HouseholdStatus[]
   /** Matched against the normalized, lower-case message. */
   match: RegExp
+  /** Plain phrases, any script, matched as substrings of the raw or normalized message. */
+  keywords?: string[]
+  /** Where the advice comes from. */
+  source: string
+  /** Lowest level this topic can give, for topics that always need the ASHA. */
+  minLevel?: "visit"
   /**
    * Non-danger symptoms this topic answers by itself, such as vomiting in early pregnancy.
    * Danger signs are never covered.
@@ -33,6 +39,8 @@ const early = (household: Household) =>
 export const TOPICS: Topic[] = [
   {
     id: "iron",
+    source: "Anemia Mukt Bharat, MoHFW. https://anemiamuktbharat.info/",
+    keywords: ["iron tablet", "iron tablets", "ifa", "folic", "loha ki goli", "loha goli", "kabbinad tablet", "kabbinad matre", "ಐಎಫ್ಎ", "आयरन"],
     title: "Iron (IFA) tablets",
     audience: ["pregnant", "postnatal"],
     match: /(iron|ifa|lal goli|laal goli|khoon ki goli|anaemia|anemia|kabbina)/,
@@ -44,6 +52,7 @@ export const TOPICS: Topic[] = [
   },
   {
     id: "calcium",
+    source: "Anemia Mukt Bharat and MoHFW antenatal care guidance. https://anemiamuktbharat.info/",
     title: "Calcium tablets",
     audience: ["pregnant", "postnatal"],
     match: /(calcium|kalsiyam|safed goli)/,
@@ -55,6 +64,8 @@ export const TOPICS: Topic[] = [
   },
   {
     id: "nutrition_pregnancy",
+    source: "MoHFW maternal nutrition guidance. https://www.mohfw.gov.in/",
+    keywords: ["pregnancy food", "what to eat", "kya khaye", "garbh mein khana", "poshaka aahara", "enu tinnuvudu", "nutrition in pregnancy", "ಆಹಾರ"],
     title: "Food in pregnancy",
     audience: ["pregnant"],
     match: /(kya khaun|kya khana|khana kya|diet|food|nutrition|khaana|ahaara|enu tinnabeku|oota)/,
@@ -66,6 +77,7 @@ export const TOPICS: Topic[] = [
   },
   {
     id: "nausea_early",
+    source: "WHO recommendations on antenatal care. https://www.who.int/publications/i/item/9789241549912",
     title: "Nausea in early pregnancy",
     audience: ["pregnant"],
     match: /(ulti|ji machla|jee machla|vomit|nausea|morning sickness|vaanti|vakarike)/,
@@ -78,6 +90,7 @@ export const TOPICS: Topic[] = [
   },
   {
     id: "discomforts",
+    source: "WHO recommendations on antenatal care. https://www.who.int/publications/i/item/9789241549912",
     title: "Common pregnancy discomforts",
     audience: ["pregnant"],
     match: /(kamar dard|kamar mein dard|back pain|pair mein (ainthan|khinchav|cramp)|cramp|acidity|seene mein jalan|heartburn|kabz|qabz|constipation|baar baar peshab|sonta novu|bennu novu|malabaddhate)/,
@@ -88,7 +101,23 @@ export const TOPICS: Topic[] = [
     },
   },
   {
+    id: "pregnancy_normal",
+    source: "WHO recommendations on antenatal care. https://www.who.int/publications/i/item/9789241549912",
+    keywords: ["is this normal", "is it normal", "normal hai", "kya yeh normal", "kya ye normal", "normal ide", "idu normal", "morning sickness", "common in pregnancy"],
+    title: "Is this normal? (pregnancy)",
+    audience: ["pregnant"],
+    minLevel: "visit",
+    match: /(normal hai|is (this|it) normal|normal ide|idu normal|aam baat)/,
+    reply: {
+      hi: "हल्की मतली, सीने में जलन, या थकान गर्भावस्था में हो सकती है। तेज सिरदर्द और धुंधला दिखना, चेहरे या हाथ की सूजन, खून, दौरे, या बच्चे की हलचल न होना चेकलिस्ट पर है। आशा को बताएँ या पीएचसी जाएँ।",
+      kn: "ಸಣ್ಣ ವಾಕರಿಕೆ, ಎದೆ ಉರಿ, ಅಥವಾ ಆಯಾಸ ಗರ್ಭದಲ್ಲಿ ಆಗಬಹುದು. ತೀವ್ರ ತಲೆನೋವು ಮತ್ತು ಮಂಜು, ಮುಖ ಅಥವಾ ಕೈ ಊತ, ರಕ್ತ, ಗಾಳಿ, ಅಥವಾ ಮಗು ಚಲಿಸದಿರುವುದು ಚೆಕ್‌ಲಿಸ್ಟ್‌ನಲ್ಲಿದೆ. ಆಶಾಗೆ ಹೇಳಿ ಅಥವಾ ಪಿಎಚ್‌ಸಿಗೆ ಹೋಗಿ.",
+      en: "Mild nausea, heartburn, or tiredness can happen in pregnancy. Severe headache with blurred vision, face or hand swelling, bleeding, fits, or no baby movement are on the danger-sign checklist. Tell your ASHA or go to the PHC.",
+    },
+  },
+  {
     id: "anc_checkup",
+    source: "NHM antenatal care. https://nhm.gov.in/",
+    keywords: ["anc visit", "next checkup", "next check up", "agla checkup", "jaanch kab", "garbh jaanch", "mch card", "pariksha yavaga"],
     title: "ANC check-ups",
     audience: ["pregnant"],
     match: /(checkup|check up|jaanch|janch|\banc\b|agla visit|next visit|pariksha|tapasane)/,
@@ -100,6 +129,8 @@ export const TOPICS: Topic[] = [
   },
   {
     id: "breastfeeding",
+    source: "WHO breastfeeding and newborn care. https://www.who.int/health-topics/breastfeeding",
+    keywords: ["breastfeeding", "breast milk", "stanpan", "skin to skin", "doodh pilana", "edahalu", "newborn warmth", "ಎದೆಹಾಲು"],
     title: "Breastfeeding",
     audience: ["postnatal", "child"],
     match: /(doodh pila|stanpan|breastfeed|breast feed|feeding|maa ka doodh|ghutti|shahad|honey|edehaalu|haalu kudisu)/,
@@ -111,6 +142,8 @@ export const TOPICS: Topic[] = [
   },
   {
     id: "newborn_care",
+    source: "WHO breastfeeding and newborn care. https://www.who.int/health-topics/breastfeeding",
+    keywords: ["breastfeeding", "breast milk", "stanpan", "skin to skin", "doodh pilana", "edahalu", "newborn warmth", "ಎದೆಹಾಲು"],
     title: "Newborn care",
     audience: ["postnatal", "child"],
     match: /(naal|nabhi|cord|nahla|nahana|bath|garam rakh|warm|newborn care|baby care|hokkulu|snaana)/,
@@ -122,6 +155,8 @@ export const TOPICS: Topic[] = [
   },
   {
     id: "postnatal_mother",
+    source: "WHO recommendations on maternal and newborn care for a positive postnatal experience. https://www.who.int/publications/i/item/9789240045989",
+    keywords: ["postnatal", "after delivery", "prasav ke baad", "delivery ke baad", "janam ke baad", "herige", "sutaka", "ಹೆರಿಗೆ"],
     title: "Mother's care after delivery",
     audience: ["postnatal"],
     match: /(delivery ke baad|prasav ke baad|after delivery|after birth|postnatal|aaram|\brest\b|heriGeya nantara|baaNanthi)/,
@@ -133,6 +168,8 @@ export const TOPICS: Topic[] = [
   },
   {
     id: "vaccines",
+    source: "Universal Immunization Programme, NHM. https://nhm.gov.in/",
+    keywords: ["immunisation", "immunization", "vaccine", "teeka", "tika", "polio", "lasika", "lasheekarana", "टीका", "ಲಸಿಕೆ"],
     title: "Child vaccines",
     audience: ["child", "postnatal"],
     match: /(teeka|tika|vaccine|vaccination|injection|bcg|opv|polio|penta|rota|measles|\bmr\b|lasike)/,
@@ -144,6 +181,8 @@ export const TOPICS: Topic[] = [
   },
   {
     id: "tb_dose",
+    source: "National TB Elimination Programme. https://tbcindia.gov.in/",
+    keywords: ["tb dose", "tb doses", "tb tablet", "tb ki dawai", "dots", "tuberculosis", "kshaya", "tb ausadha", "टीबी", "ಕ್ಷಯ"],
     title: "TB medicine",
     audience: ["tb"],
     match: /(\btb\b|dawai|dawa|goli|dose|dots|tablet|medicine|aushadhi|maatre)/,
@@ -154,9 +193,24 @@ export const TOPICS: Topic[] = [
     },
   },
   {
+    id: "med_reminder",
+    source: "NHM ASHA training. https://nhm.gov.in/",
+    keywords: ["medicine reminder", "dawai yaad", "goli yaad", "aushadhi yaad", "maddu reminder", "forget my medicine", "yaad dilao", "ಔಷಧ ನೆನಪು"],
+    title: "Remembering medicines",
+    audience: [],
+    match: /(dawai yaad|goli yaad|bhool jaati|bhool jata|forget (my )?(medicine|tablet)|remember (my )?(medicine|tablet)|marethu)/,
+    reply: {
+      hi: "दवा सुबह नज़र आने वाली जगह रखें। नाम एक बार अपनी आशा के साथ बोलें। इस कार्ड से दवा शुरू, बंद, या बदलें नहीं।",
+      kn: "ಔಷಧವನ್ನು ಬೆಳಿಗ್ಗೆ ಕಣ್ಣಿಗೆ ಬೀಳುವ ಜಾಗದಲ್ಲಿ ಇಡಿ. ಹೆಸರನ್ನು ಒಮ್ಮೆ ನಿಮ್ಮ ಆಶಾ ಜೊತೆ ಹೇಳಿ. ಈ ಕಾರ್ಡಿನಿಂದ ಔಷಧ ಶುರು, ನಿಲ್ಲಿಸುವುದು, ಅಥವಾ ಬದಲಾವಣೆ ಮಾಡಬೇಡಿ.",
+      en: "Keep the medicine where you will see it in the morning. Say the name once with your ASHA. Do not start, stop, or change a medicine from this card.",
+    },
+  },
+  {
     id: "asha_request",
+    source: "NHM ASHA programme. https://nhm.gov.in/",
     title: "Asked for the ASHA",
     audience: [],
+    minLevel: "visit",
     match: /(\basha\b.*\b(bulao|bula do|aa jao|aao|milna|visit|come|banni|baro)\b|didi ko bula|call (my )?asha|ghar (aao|aa jao))/,
     reply: {
       hi: "Aapki ASHA ko bata diya gaya hai. Woh is hafte aapse milengi.",
@@ -166,6 +220,11 @@ export const TOPICS: Topic[] = [
   },
 ]
 
+/** Bump when any reply or rule in this file changes, so reviewed versions can be named. */
+export const CONTENT_VERSION = "2026-11-30.2"
+
+export const CONTENT_NOTE = "Draft content for review, not medical advice"
+
 export function topicById(id: string | null | undefined): Topic | undefined {
   return TOPICS.find((topic) => topic.id === id)
 }
@@ -174,7 +233,16 @@ export function topicFits(topic: Topic, household: Household): boolean {
   return topic.audience.length === 0 || topic.audience.includes(household.status)
 }
 
+function hits(topic: Topic, normalized: string, raw: string): boolean {
+  if (topic.match.test(normalized)) return true
+  return (topic.keywords ?? []).some((word) => {
+    const needle = word.toLowerCase()
+    return normalized.includes(needle) || raw.includes(needle)
+  })
+}
+
 /** First topic whose words appear and whose audience fits this household. */
-export function matchTopic(text: string, household: Household): Topic | null {
-  return TOPICS.find((topic) => topicFits(topic, household) && topic.match.test(text)) ?? null
+export function matchTopic(normalized: string, household: Household, raw = normalized): Topic | null {
+  const lowerRaw = raw.toLowerCase()
+  return TOPICS.find((topic) => topicFits(topic, household) && hits(topic, normalized, lowerRaw)) ?? null
 }

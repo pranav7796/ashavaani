@@ -14,6 +14,13 @@ function open(): Promise<VisitDb> {
       db.version(1).stores({
         visits: "id, household_id, created_at, synced",
       })
+      db.version(2).stores({
+        visits: "id, household_id, created_at, synced",
+        escalations: "id, household_id, created_at, synced, status",
+        savedCards: "id, card_id, saved_at",
+      })
+      // Patient questions moved to the server inbox. Drop the version 2 tables on phones that have them.
+      db.version(3).stores({ escalations: null, savedCards: null })
       return db as unknown as VisitDb
     })
   }

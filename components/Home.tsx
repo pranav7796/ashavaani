@@ -1,8 +1,11 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { AshaNav } from "@/components/BottomNav"
+import { ModeSwitch } from "@/components/ModeSwitch"
 import { formatComplaints } from "@/lib/complaints"
 import { listPending, listToday, markSynced, saveVisit } from "@/lib/db"
+import { applyLargeText } from "@/lib/display"
 import { extractWithRules } from "@/lib/extract/rules"
 import { fhirBundle } from "@/lib/fhir"
 import { dueHouseholds, dueNames } from "@/lib/due"
@@ -11,6 +14,7 @@ import { DEMO_VILLAGE, DEMO_WORKER, HOUSEHOLDS, householdById, householdLabel } 
 import { loadUiLang, saveUiLang, STRINGS, type UiLang } from "@/lib/i18n"
 import { parseIntent } from "@/lib/intent"
 import { loadMode } from "@/lib/mode"
+import type { PatientQuery } from "@/lib/triage/types"
 import { makeCard } from "@/lib/card"
 import { CHECKLIST_SOURCE, DANGER_SIGNS, REFER_TO_PHC } from "@/lib/risk"
 import { shareText } from "@/lib/share"
@@ -51,6 +55,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const [error, setError] = useState("")
   const [savedNote, setSavedNote] = useState("")
   const [pending, setPending] = useState(0)
+  const [inbox, setInbox] = useState<{ now: number; this_week: number; urgent: PatientQuery[] } | null>(null)
   const [online, setOnline] = useState(true)
   const [syncedToast, setSyncedToast] = useState(false)
   const stopRef = useRef<(() => void) | null>(null)
@@ -58,35 +63,15 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const revision = useRef(0)
   const correctionsRef = useRef<Correction[]>([])
   const pauseSync = useRef(false)
-  const [inbox, setInbox] = useState<{ now: number; this_week: number } | null>(null)
 
   useEffect(() => {
     if (loadMode() === "patient") window.location.replace("/patient")
   }, [])
 
   useEffect(() => {
-    let stop = false
-    async function load() {
-      if (!navigator.onLine) return
-      try {
-        const response = await fetch("/api/asha/queries", { signal: AbortSignal.timeout(5000) })
-        if (response.ok && !stop) setInbox((await response.json()) as { now: number; this_week: number })
-      } catch {
-        /* the badge waits for the next try */
-      }
-    }
-    void load()
-    const timer = window.setInterval(() => void load(), 15000)
-    return () => {
-      stop = true
-      window.clearInterval(timer)
-    }
-  }, [])
-
-  useEffect(() => {
     const stored = loadUiLang()
     setUiLang(stored)
-    if (window.localStorage.getItem("ashavaani-large") === "1") document.documentElement.dataset.large = "1"
+    applyLargeText()
     if (!browserSttSupported() && !gnaniConfigured) setNoMic(true)
     const savedHouses = window.localStorage.getItem("ashavaani-households")
     if (savedHouses) {
@@ -120,27 +105,36 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
         const waiting = await listPending()
         if (waiting.length === 0) {
           if (!stop && revision.current === seen) setPending(0)
-          return
+        } else {
+          const response = await fetch("/api/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ visits: waiting }),
+            signal: AbortSignal.timeout(8000),
+          })
+          if (response.ok) {
+            const data = (await response.json()) as { ids?: string[] }
+            await markSynced(data.ids ?? [])
+            if (!stop && revision.current === seen) {
+              const left = (await listPending()).length
+              setPending(left)
+              setVisits(await listToday())
+              if (left === 0) setSyncedToast(true)
+            }
+          }
         }
-        const response = await fetch("/api/sync", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ visits: waiting }),
-          signal: AbortSignal.timeout(8000),
-        })
-        if (!response.ok) return
-        const data = (await response.json()) as { ids?: string[] }
-        await markSynced(data.ids ?? [])
-        if (stop || revision.current !== seen) return
-        const left = (await listPending()).length
-        setPending(left)
-        setVisits(await listToday())
-        if (left === 0) setSyncedToast(true)
       } catch {
         const waiting = await listPending().catch(() => [])
         if (!stop && revision.current === seen) setPending(waiting.length)
       } finally {
         syncing = false
+      }
+      if (stop) return
+      try {
+        const response = await fetch("/api/asha/queries", { signal: AbortSignal.timeout(5000) })
+        if (response.ok && !stop) setInbox((await response.json()) as { now: number; this_week: number; urgent: PatientQuery[] })
+      } catch {
+        /* the inbox panel waits for the next sync */
       }
     }
     void syncNow()
@@ -392,6 +386,13 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const dueRows = ordered.filter((row) => row.kind === "today" || row.kind === "overdue")
   const household = allHouseholds.find((item) => item.id === householdId) ?? ordered[0]?.household ?? HOUSEHOLDS[0]
   const fields: VisitFields | null = card?.fields ?? null
+  function startFromInbox(id: string) {
+    setHouseholdId(id)
+    setCard(null)
+    setUtterances([])
+    setSavedNote("")
+    window.setTimeout(() => document.getElementById("transcript")?.focus(), 0)
+  }
 
   function chooseLang(lang: UiLang) {
     setUiLang(lang)
@@ -443,22 +444,8 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           <span id="net-status" className={online ? "net on" : "net off"}>{online ? "Online" : "Offline"}</span>
           {pending > 0 ? <span className="badge" id="pending-sync">{pending} pending</span> : null}
         </div>
+        <ModeSwitch current="asha" />
         <p id="greeting">{copy.greeting}</p>
-        <p>
-          <a href="/history">{copy.history}</a>
-          {" · "}
-          <a href="/settings">{copy.settings}</a>
-          {" · "}
-          <a href="/supervisor">Supervisor</a>
-          {" · "}
-          <a href="/inbox" id="inbox-link">
-            Patient inbox
-            {inbox && inbox.now > 0 ? <span className="tag level-emergency ask-badge" id="inbox-now-count">{inbox.now} now</span> : null}
-            {inbox && inbox.this_week > 0 ? <span className="tag level-visit ask-badge">{inbox.this_week} visit</span> : null}
-          </a>
-          {" · "}
-          <a href="/patient">Patient mode</a>
-        </p>
       </header>
 
       <div className="banner">DEMO DATA — fictional households, not real patients. No Aadhaar. {DEMO_VILLAGE}</div>
@@ -519,6 +506,33 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
         </ul>
       </section>
 
+      <section className="panel" id="escalation-queue">
+        <h2>
+          Patient inbox{" "}
+          {inbox && inbox.now > 0 ? <span className="badge" id="escalation-badge">{inbox.now} now</span> : null}
+        </h2>
+        {inbox && inbox.now > 0 ? (
+          <p className="error" id="asha-notify">
+            {inbox.now === 1 ? "1 patient needs" : `${inbox.now} patients need`} you now
+          </p>
+        ) : null}
+        {!inbox ? <p className="fine">Patient questions show here when online.</p> : null}
+        {inbox && inbox.now === 0 ? <p className="fine">Nobody needs you urgently.{inbox.this_week > 0 ? ` ${inbox.this_week} asked for a visit this week.` : ""}</p> : null}
+        <ul className="visits">
+          {(inbox?.urgent ?? []).map((item) => (
+            <li key={item.id}>
+              <strong>{item.household_name}</strong>
+              <span className={`tag level-${item.triage.level}`}>{item.triage.level === "emergency" ? "Emergency" : "Urgent"}</span>
+              <div className="meta">{item.text}</div>
+              <div className="row">
+                <button type="button" className="ghost" onClick={() => startFromInbox(item.household_id)}>Start visit</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="fine"><a href="/inbox" id="inbox-link">Open the inbox{inbox && inbox.this_week > 0 ? ` (${inbox.this_week} visit${inbox.this_week === 1 ? "" : "s"} this week)` : ""}</a></p>
+      </section>
+
       <section className="panel">
         <label htmlFor="household">Household</label>
         <select
@@ -540,7 +554,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           ))}
         </select>
         <div className="row">
-          <button type="button" id="mic" className={listening ? "mic live" : "mic"} aria-pressed={listening} onClick={() => void onMic()} disabled={busy || !online || noMic}>
+          <button type="button" id="mic" data-state={listening ? "listening" : busy ? "processing" : "idle"} className="mic" aria-pressed={listening} onClick={() => void onMic()} disabled={busy || !online || noMic}>
             {listening ? copy.stop : copy.mic}
           </button>
         </div>
@@ -583,7 +597,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       </section>
 
       {card && fields ? (
-        <section className="panel" aria-live="polite">
+        <section className="panel visit-card" aria-live="polite">
           <h2>Visit card</h2>
           {card.high_risk.flag ? <div className="risk-flag" id="fired-rules">{card.high_risk.message}. {card.high_risk.reasons.join(", ")}</div> : <div className="calm">No danger sign on the checklist.</div>}
           <p>{card.household_name} · {card.visit_type} · {card.language}</p>
@@ -646,6 +660,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           ))}
         </ul>
       </section>
+      <AshaNav current="home" />
     </main>
   )
 }

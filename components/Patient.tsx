@@ -1,11 +1,14 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { PatientNav } from "@/components/BottomNav"
+import { ModeSwitch } from "@/components/ModeSwitch"
 import { localISO } from "@/lib/due"
 import { HOUSEHOLDS, householdById, householdLabel } from "@/lib/households"
 import { loadUiLang, saveUiLang, type UiLang } from "@/lib/i18n"
 import { saveMode } from "@/lib/mode"
 import { PATIENT_STRINGS } from "@/lib/patient-i18n"
+import { CONTENT_NOTE, topicById } from "@/lib/triage/content"
 import { triageWithRules } from "@/lib/triage/rules"
 import type { PatientQuery } from "@/lib/triage/types"
 import type { Household } from "@/lib/types"
@@ -64,6 +67,7 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
   const [history, setHistory] = useState<Shown[]>([])
   const [online, setOnline] = useState(true)
   const [taken, setTaken] = useState<string[]>([])
+  const [syncedToast, setSyncedToast] = useState(false)
   const stopRef = useRef<(() => void) | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
@@ -72,10 +76,8 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
   const medsKey = who ? `ashavaani-meds-${who.id}-${localISO()}` : ""
 
   useEffect(() => {
-    saveMode("patient")
     setLang(loadUiLang())
     setOnline(navigator.onLine)
-    if (window.localStorage.getItem("ashavaani-large") === "1") document.documentElement.dataset.large = "1"
     const stored = window.localStorage.getItem(WHO_KEY)
     if (stored && householdById(stored)) setWhoId(stored)
     setReady(true)
@@ -111,6 +113,7 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
         }
       }
       writeQueue(left)
+      if (local.length > 0 && left.length === 0) setSyncedToast(true)
       try {
         const response = await fetch(`/api/patient/messages?household_id=${encodeURIComponent(whoId)}`, { signal: AbortSignal.timeout(8000) })
         if (response.ok) {
@@ -147,8 +150,12 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
   }
 
   function choose(id: string | null) {
-    if (id) window.localStorage.setItem(WHO_KEY, id)
-    else window.localStorage.removeItem(WHO_KEY)
+    if (id) {
+      window.localStorage.setItem(WHO_KEY, id)
+      saveMode("patient")
+    } else {
+      window.localStorage.removeItem(WHO_KEY)
+    }
     setWhoId(id)
     setLatest(null)
     setHistory([])
@@ -272,23 +279,17 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
     </div>
   )
 
+  const pendingCount = history.filter((query) => query.queued).length
+
   const header = (
     <header className="top">
       <div className="title-row">
-        <h1>{copy.title}</h1>
+        <h1>AshaVaani</h1>
         <span id="net-status" className={online ? "net on" : "net off"}>{online ? "Online" : "Offline"}</span>
+        {pendingCount > 0 ? <span className="badge" id="patient-pending">{pendingCount} pending</span> : null}
       </div>
-      <p>
-        <a href="/" id="asha-mode" onClick={() => saveMode("asha")}>{copy.ashaMode}</a>
-        {" · "}
-        <a href="/settings">Settings</a>
-        {who ? (
-          <>
-            {" · "}
-            <button type="button" className="linkish" id="change-user" onClick={() => choose(null)}>{copy.changeUser}</button>
-          </>
-        ) : null}
-      </p>
+      <ModeSwitch current="patient" />
+      <p id="patient-greeting">{copy.title}</p>
     </header>
   )
 
@@ -299,7 +300,7 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
     </div>
   )
 
-  if (!ready) return <main className="app">{header}</main>
+  if (!ready) return <main className="app">{header}<PatientNav /></main>
 
   if (!who) {
     return (
@@ -307,17 +308,18 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
         {header}
         <div className="banner">DEMO DATA — fictional households, not real patients.</div>
         {langRow}
-        <section className="panel" id="who">
+        <section className="panel" id="patient-picker">
           <h2>{copy.whoAreYou}</h2>
           <p className="fine">{copy.demoPick}</p>
           <ul className="visits">
             {HOUSEHOLDS.filter((household) => household.status !== "general").map((household) => (
               <li key={household.id}>
-                <button type="button" className="ghost wide" onClick={() => choose(household.id)}>{householdLabel(household)}</button>
+                <button type="button" className="ghost wide" id={`pick-${household.id}`} onClick={() => choose(household.id)}>{householdLabel(household)}</button>
               </li>
             ))}
           </ul>
         </section>
+        <PatientNav />
       </main>
     )
   }
@@ -329,18 +331,22 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
     <main className="app">
       {header}
       <div className="banner">DEMO DATA — {householdLabel(who)}</div>
+      <div className="row">
+        <button type="button" className="ghost" id="change-patient" onClick={() => choose(null)}>{copy.changeUser}</button>
+      </div>
       {langRow}
       {sos}
       {online ? null : <div className="notice" id="offline-note">{copy.offline}</div>}
       {error ? <div className="error">{error}</div> : null}
+      {syncedToast ? <p className="saved" id="synced-toast">Synced ✓</p> : null}
 
-      <section className="panel" id="ask">
+      <section className="panel" id="patient-dashboard">
         <h2>{copy.ask}</h2>
-        <button type="button" className={listening ? "mic live" : "mic"} id="patient-mic" onClick={() => void onMic()} disabled={busy}>
+        <button type="button" className="mic" data-state={listening ? "listening" : busy ? "processing" : "idle"} id="patient-mic" onClick={() => void onMic()} disabled={busy}>
           {listening ? copy.stop : copy.mic}
         </button>
-        <label htmlFor="patient-text" className="fine">{copy.askHint}</label>
-        <textarea id="patient-text" value={text} onChange={(event) => setText(event.target.value)} />
+        <label htmlFor="patient-transcript" className="fine">{copy.askHint}</label>
+        <textarea id="patient-transcript" value={text} onChange={(event) => setText(event.target.value)} />
         <div className="row">
           <button type="button" className="primary" id="patient-send" onClick={() => void ask(text)} disabled={busy || !text.trim()}>
             {busy ? copy.waiting : copy.send}
@@ -359,6 +365,9 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
           <p className="you-said">“{latest.text}”</p>
           <p className="reply" id="reply">{latest.triage.reply}</p>
           {latest.triage.level === "emergency" ? <a className="sos-call big" href="tel:108">{copy.call108}</a> : null}
+          {topicById(latest.triage.topic) ? (
+            <p className="fine" id="answer-source">{topicById(latest.triage.topic)!.source} {CONTENT_NOTE}.</p>
+          ) : null}
           <div className="row">
             <button type="button" className="ghost" onClick={() => void speak(latest.triage.reply)}>{copy.listenAgain}</button>
             <span className="meta" id="answer-status">{statusLabel(latest, lang)}</span>
@@ -406,6 +415,7 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
       </section>
 
       <p className="notice" id="disclaimer">{copy.disclaimer}</p>
+      <PatientNav />
     </main>
   )
 }

@@ -60,7 +60,7 @@ export function mergeVerdict(rules: RulesTriage, verdict: LlmVerdict, household:
   if (rules.unmatched && topic && topicFits(topic, household) && !verdict.danger && verdict.symptoms.length === 0) {
     topicId = topic.id
     unmatched = false
-    level = topic.id === "asha_request" ? "visit" : "self_care"
+    level = topic.minLevel ?? "self_care"
     reasons.push(`AI matched topic: ${topic.title}`)
   } else if (rules.unmatched && level !== rules.level) {
     unmatched = false

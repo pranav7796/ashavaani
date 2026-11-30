@@ -1,4 +1,4 @@
-const CACHE = "ashavaani-v3"
+const CACHE = "ashavaani-v6"
 
 async function store(cache, url) {
   const response = await fetch(url, { cache: "no-store" })
@@ -11,7 +11,7 @@ async function store(cache, url) {
 
 async function cacheShell() {
   const cache = await caches.open(CACHE)
-  const pages = ["/", "/patient", "/history", "/settings", "/supervisor", "/inbox"]
+  const pages = ["/", "/history", "/settings", "/supervisor", "/patient", "/inbox"]
   for (const page of pages) {
     try {
       await store(cache, page)
@@ -25,6 +25,17 @@ async function cacheShell() {
     await Promise.all(urls.map((url) => store(cache, url).catch(() => undefined)))
   } catch {
     /* shell HTML is already stored */
+  }
+  const fonts = [
+    "/fonts/noto-sans-400.woff2",
+    "/fonts/noto-sans-700.woff2",
+    "/fonts/noto-devanagari-400.woff2",
+    "/fonts/noto-devanagari-700.woff2",
+    "/fonts/noto-kannada-400.woff2",
+    "/fonts/noto-kannada-700.woff2",
+  ]
+  for (const font of fonts) {
+    await store(cache, font).catch(() => undefined)
   }
   await store(cache, "/manifest.webmanifest").catch(() => undefined)
   await store(cache, "/icon-192.png").catch(() => undefined)

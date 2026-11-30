@@ -1,3 +1,4 @@
+import { AshaNav } from "@/components/BottomNav"
 import { DEMO_VILLAGE } from "@/lib/households"
 import { listQueries } from "@/lib/server/store"
 import { topicById } from "@/lib/triage/content"
@@ -61,7 +62,6 @@ export default async function InboxPage() {
       <header className="top">
         <h1>Patient inbox</h1>
         <p>Last 7 days · {DEMO_VILLAGE}</p>
-        <p><a href="/">Back to the register</a> · <a href="/patient">Patient mode</a></p>
       </header>
       <div className="banner">DEMO DATA — fictional households, not real patients.</div>
       <p className="fine" id="inbox-counts">
@@ -125,6 +125,7 @@ export default async function InboxPage() {
       ) : null}
 
       <p className="notice">Patients are told to call 108 for danger signs before you see this. Triage rules are a draft and need medical review before real use.</p>
+      <AshaNav current="inbox" />
     </main>
   )
 }

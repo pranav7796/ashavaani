@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { HOUSEHOLDS } from "../lib/households.ts"
+import { CONTENT_VERSION, TOPICS, topicById } from "../lib/triage/content.ts"
 import { triageWithRules } from "../lib/triage/rules.ts"
 import { mergeVerdict } from "../lib/triage/triage.ts"
 
@@ -8,6 +9,7 @@ const meena = HOUSEHOLDS.find((household) => household.id === "hh-meena")! // pr
 const lalita = HOUSEHOLDS.find((household) => household.id === "hh-lalita")! // pregnant, 12 weeks
 const radha = HOUSEHOLDS.find((household) => household.id === "hh-radha")! // postnatal
 const ramesh = HOUSEHOLDS.find((household) => household.id === "hh-ramesh")! // TB
+const kamala = HOUSEHOLDS.find((household) => household.id === "hh-kamala")! // child
 
 test("bleeding in pregnancy is an emergency with 108 advice", () => {
   const result = triageWithRules({ text: "khoon aa raha hai", household: meena, lang: "hi" })
@@ -94,4 +96,61 @@ test("the LLM can fill a topic only when the rules matched nothing", () => {
   assert.equal(merged.topic, "nutrition_pregnancy")
   const withSymptom = mergeVerdict(rules, { topic: "nutrition_pregnancy", symptoms: ["weakness"], danger: false, reason: "weak" }, meena, "hi")
   assert.equal(withSymptom.level, "visit")
+})
+
+// Cases carried over from the first patient mode (PR #2).
+
+test("checklist red flag in Hindi is an emergency", () => {
+  const result = triageWithRules({ text: "bahut tez sir dard aur dhundhla dikh raha hai, 7 mahine pregnant", household: meena, lang: "hi" })
+  assert.equal(result.level, "emergency")
+  assert.ok(result.reasons.some((reason) => reason.includes("blurred vision")))
+})
+
+test("the iron question matches the same topic in Hindi, Kannada, and English", () => {
+  const iron = topicById("iron")!
+  for (const [text, lang] of [
+    ["loha ki goli khane ka tarika", "hi"],
+    ["kabbinad tablet tinuvudu", "kn"],
+    ["how do I take iron tablets with food", "en"],
+    ["आयरन की गोली", "hi"],
+  ] as const) {
+    const result = triageWithRules({ text, household: meena, lang })
+    assert.equal(result.topic, "iron", text)
+    assert.equal(result.level, "self_care", text)
+    assert.ok(result.reply.startsWith(iron.reply[lang]), text)
+  }
+})
+
+test("unclear and worried messages go to the ASHA, with no dose in the reply", () => {
+  const unclear = triageWithRules({ text: "mujhe kaunsi dawai chahiye", household: meena, lang: "hi" })
+  const worried = triageWithRules({ text: "iron tablet, I am worried", household: meena, lang: "en" })
+  assert.equal(unclear.level, "visit")
+  assert.equal(worried.level, "visit")
+  assert.ok(worried.reasons.includes("Patient is worried"))
+  for (const result of [unclear, worried]) assert.equal(/\d+\s*mg/.test(result.reply), false)
+})
+
+test("a bare \"is this normal?\" goes to the ASHA with the general answer", () => {
+  const result = triageWithRules({ text: "kya ye normal hai", household: meena, lang: "hi" })
+  assert.equal(result.topic, "pregnancy_normal")
+  assert.equal(result.level, "visit")
+})
+
+test("every topic names a source and has all three languages", () => {
+  assert.match(CONTENT_VERSION, /^\d{4}-\d{2}-\d{2}\.\d+$/)
+  for (const topic of TOPICS) {
+    assert.match(topic.source, /https:\/\//, topic.id)
+    for (const lang of ["hi", "kn", "en"] as const) assert.ok(topic.reply[lang].length > 20, `${topic.id} ${lang}`)
+    assert.equal(/\d+\s*mg/.test(topic.reply.en), false, topic.id)
+  }
+})
+
+test("newborn, TB, and anaemia checklist hits are emergencies", () => {
+  assert.equal(triageWithRules({ text: "not feeding, fever", household: kamala, lang: "en" }).level, "emergency")
+  const tb = triageWithRules({ text: "TB follow up, 3 doses missed, haemoptysis", household: ramesh, lang: "en" })
+  assert.equal(tb.level, "emergency")
+  assert.ok(tb.reasons.some((reason) => reason.includes("TB")))
+  const anaemia = triageWithRules({ text: "hb 6.2", household: meena, lang: "en" })
+  assert.equal(anaemia.level, "emergency")
+  assert.ok(anaemia.reasons.some((reason) => reason.includes("Hb below 7")))
 })

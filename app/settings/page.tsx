@@ -1,9 +1,12 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { AshaNav, PatientNav } from "@/components/BottomNav"
+import { ModeSwitch } from "@/components/ModeSwitch"
+import { applyLargeText } from "@/lib/display"
 import { clearLocalVisits } from "@/lib/db"
 import { loadUiLang, saveUiLang, STRINGS, type UiLang } from "@/lib/i18n"
-import { loadMode, saveMode, type AppMode } from "@/lib/mode"
+import { loadMode, type AppMode } from "@/lib/mode"
 
 export default function SettingsPage() {
   const [uiLang, setUiLang] = useState<UiLang>("hi")
@@ -16,6 +19,7 @@ export default function SettingsPage() {
     setUiLang(loadUiLang())
     setLarge(window.localStorage.getItem("ashavaani-large") === "1")
     setSlow(window.localStorage.getItem("ashavaani-speed") === "slow")
+    applyLargeText()
   }, [])
   const copy = STRINGS[uiLang]
 
@@ -45,27 +49,8 @@ export default function SettingsPage() {
     <main className="app">
       <header className="top">
         <h1>{copy.settings}</h1>
-        <p><a href={mode === "patient" ? "/patient" : "/"}>AshaVaani</a></p>
       </header>
-      <section className="panel" id="mode-switch">
-        <h2>Mode</h2>
-        <div className="row">
-          {(["asha", "patient"] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              id={`mode-${item}`}
-              className={mode === item ? "lang on" : "lang"}
-              onClick={() => {
-                saveMode(item)
-                setMode(item)
-              }}
-            >
-              {item === "asha" ? "ASHA worker" : "Patient / family"}
-            </button>
-          ))}
-        </div>
-      </section>
+      <ModeSwitch current={mode} />
       <div className="row" id="language-switch">
         <button type="button" id="lang-hi" className={uiLang === "hi" ? "lang on" : "lang"} onClick={() => chooseLang("hi")}>हिंदी</button>
         <button type="button" id="lang-kn" className={uiLang === "kn" ? "lang on" : "lang"} onClick={() => chooseLang("kn")}>ಕನ್ನಡ</button>
@@ -105,6 +90,7 @@ export default function SettingsPage() {
         {note ? <p className="saved" id="saved-note">{note}</p> : null}
       </section>
       <p className="notice" id="disclaimer">{copy.disclaimer}</p>
+      {mode === "patient" ? <PatientNav /> : <AshaNav current="settings" />}
     </main>
   )
 }

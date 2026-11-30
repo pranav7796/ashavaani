@@ -4,12 +4,14 @@ import type { QueryStatus } from "@/lib/triage/types"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
-/** Open counts for the badge on the ASHA home screen. */
+/** Open counts and the newest urgent questions, for the ASHA home screen. */
 export async function GET() {
   const open = listQueries({ since: new Date(Date.now() - 7 * 86400000).toISOString() }).filter((query) => query.status === "open")
+  const now = open.filter((query) => query.triage.notify === "now")
   return Response.json({
-    now: open.filter((query) => query.triage.notify === "now").length,
+    now: now.length,
     this_week: open.filter((query) => query.triage.notify === "this_week").length,
+    urgent: now.slice(0, 3),
   })
 }
 
