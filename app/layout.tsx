@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next"
+import Script from "next/script"
+import DisplayPrefs from "@/components/DisplayPrefs"
 import RegisterSW from "@/components/RegisterSW"
 import "./globals.css"
 
@@ -16,7 +18,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#8f2d14",
+  themeColor: "#0b6e62",
   width: "device-width",
   initialScale: 1,
 }
@@ -25,6 +27,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <Script id="large-text-pref" strategy="beforeInteractive">
+          {`try{if(localStorage.getItem("ashavaani-large")==="1")document.documentElement.dataset.large="1"}catch(e){}`}
+        </Script>
+        <DisplayPrefs />
         <RegisterSW />
         {children}
       </body>

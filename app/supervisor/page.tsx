@@ -1,3 +1,4 @@
+import { AshaNav } from "@/components/BottomNav"
 import { lastSyncAt, listEscalations, listSyncedToday } from "@/lib/server/store"
 import { DEMO_VILLAGE } from "@/lib/households"
 import { REFER_TO_PHC } from "@/lib/risk"
@@ -90,6 +91,7 @@ export default async function SupervisorPage({
           ))}
         </ul>
       </section>
+      <AshaNav current="supervisor" />
     </main>
   )
 }
