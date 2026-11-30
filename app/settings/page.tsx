@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { AshaNav, PatientNav } from "@/components/BottomNav"
+import { Icon } from "@/components/Icon"
+import { LangSwitch } from "@/components/LangSwitch"
 import { ModeSwitch } from "@/components/ModeSwitch"
 import { applyLargeText } from "@/lib/display"
 import { clearLocalVisits } from "@/lib/db"
@@ -45,52 +47,64 @@ export default function SettingsPage() {
     }
   }
 
+  const words = SETTINGS_WORDS[uiLang]
+
+  function toggleLarge() {
+    const on = !large
+    setLarge(on)
+    window.localStorage.setItem("ashavaani-large", on ? "1" : "0")
+    document.documentElement.dataset.large = on ? "1" : ""
+  }
+
+  function toggleSlow() {
+    const on = !slow
+    setSlow(on)
+    window.localStorage.setItem("ashavaani-speed", on ? "slow" : "normal")
+  }
+
   return (
     <main className="app">
       <header className="top">
-        <h1>{copy.settings}</h1>
+        <p className="brand">AshaVaani</p>
+        <h1 className="hello">{copy.settings}</h1>
       </header>
-      <ModeSwitch current={mode} />
-      <div className="row" id="language-switch">
-        <button type="button" id="lang-hi" className={uiLang === "hi" ? "lang on" : "lang"} onClick={() => chooseLang("hi")}>हिंदी</button>
-        <button type="button" id="lang-kn" className={uiLang === "kn" ? "lang on" : "lang"} onClick={() => chooseLang("kn")}>ಕನ್ನಡ</button>
-        <button type="button" id="lang-en" className={uiLang === "en" ? "lang on" : "lang"} onClick={() => chooseLang("en")}>English</button>
-      </div>
+
       <section className="panel">
-        <label>
-          <input
-            id="large-text"
-            type="checkbox"
-            checked={large}
-            onChange={(event) => {
-              const on = event.target.checked
-              setLarge(on)
-              window.localStorage.setItem("ashavaani-large", on ? "1" : "0")
-              document.documentElement.dataset.large = on ? "1" : ""
-            }}
-          />
-          Large text
-        </label>
-        <label>
-          <input
-            id="slow-speech"
-            type="checkbox"
-            checked={slow}
-            onChange={(event) => {
-              const on = event.target.checked
-              setSlow(on)
-              window.localStorage.setItem("ashavaani-speed", on ? "slow" : "normal")
-            }}
-          />
-          Slow read-back
-        </label>
+        <h2><Icon name="globe" />{words.language}</h2>
+        <LangSwitch lang={uiLang} onChange={chooseLang} />
       </section>
+
       <section className="panel">
-        <button type="button" className="ghost" id="reset-demo" onClick={() => void resetDemo()}>{copy.reset}</button>
+        <h2><Icon name="person" />{words.who}</h2>
+        <ModeSwitch current={mode} />
+      </section>
+
+      <section className="panel">
+        <h2><Icon name="speaker" />{words.easier}</h2>
+        <div className="meds">
+          <button type="button" className="med" id="large-text" role="switch" aria-checked={large} aria-pressed={large} onClick={toggleLarge}>
+            <span className="box"><Icon name="check" size={26} /></span>
+            <span>{words.large}</span>
+          </button>
+          <button type="button" className="med" id="slow-speech" role="switch" aria-checked={slow} aria-pressed={slow} onClick={toggleSlow}>
+            <span className="box"><Icon name="check" size={26} /></span>
+            <span>{words.slow}</span>
+          </button>
+        </div>
+      </section>
+
+      <section className="panel">
+        <button type="button" className="ghost wide" id="reset-demo" onClick={() => void resetDemo()}>{copy.reset}</button>
         {note ? <p className="saved" id="saved-note">{note}</p> : null}
       </section>
-      <p className="notice" id="disclaimer">{copy.disclaimer}</p>
-      {mode === "patient" ? <PatientNav /> : <AshaNav current="settings" />}
+      <p className="foot" id="disclaimer">{copy.disclaimer}</p>
+      {mode === "patient" ? <PatientNav lang={uiLang} current="settings" /> : <AshaNav current="settings" />}
     </main>
   )
+}
+
+const SETTINGS_WORDS: Record<UiLang, { language: string; who: string; easier: string; large: string; slow: string }> = {
+  hi: { language: "Bhasha", who: "Phone kaun chala raha hai", easier: "Aasaan banayein", large: "Bade akshar", slow: "Dheere bolkar sunao" },
+  kn: { language: "Bhaashe", who: "Phone yaaru balasuttaare", easier: "Sulabha maadi", large: "Dodda akshara", slow: "Nidhaanavaagi heli" },
+  en: { language: "Language", who: "Who is using this phone", easier: "Make it easier", large: "Large text", slow: "Read aloud slowly" },
 }

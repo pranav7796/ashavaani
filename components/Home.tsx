@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import { AshaNav } from "@/components/BottomNav"
+import { Icon } from "@/components/Icon"
+import { LangSwitch } from "@/components/LangSwitch"
 import { ModeSwitch } from "@/components/ModeSwitch"
 import { formatComplaints } from "@/lib/complaints"
 import { listPending, listToday, markSynced, saveVisit } from "@/lib/db"
@@ -37,6 +39,17 @@ function voiceLang(language: SpeechLanguage): string {
 }
 
 const DEMO_MEENA = "BP 140 by 90, weight 58 kilo, iron tablets di, pete dard hai"
+const HELLO = { hi: "Namaste, didi", kn: "Namaskara, akka", en: "Hello" } as const
+const WHICH_HOUSE = { hi: "Kis ghar ka daura?", kn: "Yaava mane?", en: "Which household?" } as const
+const DUE_TITLE = { hi: "Aaj kahan jaana hai", kn: "Ivattu yaava mane", en: "Visits due today" } as const
+const NONE_DUE = { hi: "Aaj koi ghar due nahi.", kn: "Ivattu yaava mane illa.", en: "No visits due today." } as const
+const SAVED_TITLE = { hi: "Aaj save kiye", kn: "Ivattu save aadavu", en: "Saved today" } as const
+const SIGNS_TITLE = { hi: "Khatre ke lakshan", kn: "Apaayada lakshanagalu", en: "Danger signs" } as const
+const DUE_WORD = {
+  overdue: { hi: "Der ho gayi", kn: "Tadavaagide", en: "Overdue" },
+  today: { hi: "Aaj", kn: "Ivattu", en: "Today" },
+} as const
+
 const DEMO_RAMESH = "TB follow up, 3 doses missed, haemoptysis"
 
 export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) {
@@ -55,6 +68,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const [error, setError] = useState("")
   const [savedNote, setSavedNote] = useState("")
   const [pending, setPending] = useState(0)
+  const [typing, setTyping] = useState(false)
   const [inbox, setInbox] = useState<{ now: number; this_week: number; urgent: PatientQuery[] } | null>(null)
   const [online, setOnline] = useState(true)
   const [syncedToast, setSyncedToast] = useState(false)
@@ -73,6 +87,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
     setUiLang(stored)
     applyLargeText()
     if (!browserSttSupported() && !gnaniConfigured) setNoMic(true)
+    if (!navigator.onLine || (!browserSttSupported() && !gnaniConfigured)) setTyping(true)
     const savedHouses = window.localStorage.getItem("ashavaani-households")
     if (savedHouses) {
       try {
@@ -142,7 +157,10 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       setOnline(true)
       void syncNow()
     }
-    const onOffline = () => setOnline(false)
+    const onOffline = () => {
+      setOnline(false)
+      setTyping(true)
+    }
     const onFocus = () => void syncNow()
     window.addEventListener("online", onOnline)
     window.addEventListener("offline", onOffline)
@@ -391,7 +409,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
     setCard(null)
     setUtterances([])
     setSavedNote("")
-    window.setTimeout(() => document.getElementById("transcript")?.focus(), 0)
+    window.setTimeout(() => document.getElementById("visit")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0)
   }
 
   function chooseLang(lang: UiLang) {
@@ -440,101 +458,53 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
     <main className="app">
       <header className="top">
         <div className="title-row">
-          <h1>AshaVaani</h1>
+          <p className="brand">AshaVaani</p>
           <span id="net-status" className={online ? "net on" : "net off"}>{online ? "Online" : "Offline"}</span>
           {pending > 0 ? <span className="badge" id="pending-sync">{pending} pending</span> : null}
         </div>
-        <ModeSwitch current="asha" />
-        <p id="greeting">{copy.greeting}</p>
+        <LangSwitch lang={uiLang} onChange={chooseLang} />
+        <h1 className="hello" id="greeting">{HELLO[uiLang]}</h1>
       </header>
 
-      <div className="banner">DEMO DATA — fictional households, not real patients. No Aadhaar. {DEMO_VILLAGE}</div>
-      <div className="row" id="language-switch">
-        <button type="button" id="lang-hi" className={uiLang === "hi" ? "lang on" : "lang"} onClick={() => chooseLang("hi")}>हिंदी</button>
-        <button type="button" id="lang-kn" className={uiLang === "kn" ? "lang on" : "lang"} onClick={() => chooseLang("kn")}>ಕನ್ನಡ</button>
-        <button type="button" id="lang-en" className={uiLang === "en" ? "lang on" : "lang"} onClick={() => chooseLang("en")}>English</button>
-      </div>
-      {gnaniConfigured ? null : <div className="notice">Gnani key not set, using browser voice. {copy.speechNote}</div>}
       {online ? null : <div className="notice" id="offline-note">{copy.offlinePending} {copy.speechNote}</div>}
       {error ? <div className="error">{error}</div> : null}
       {syncedToast ? <p className="saved" id="synced-toast">Synced ✓</p> : null}
       {savedNote ? <div className="saved" id="saved-note">{savedNote}</div> : null}
 
-      <section className="panel">
-        <h2>{copy.today}</h2>
-        <ul className="checks" id="checklist">
-          {DANGER_SIGNS.map((sign) => {
-            const hit = card?.high_risk.reasons.includes(sign) ?? false
-            return (
-              <li key={sign} className={hit ? "hit" : undefined}>
-                {hit ? "●" : "○"} {copy.signs[sign] ?? sign}
-              </li>
-            )
-          })}
-        </ul>
-        <p className="fine" id="checklist-source">{CHECKLIST_SOURCE} {REFER_TO_PHC}</p>
-      </section>
-
-      <section className="panel" id="due-list">
-        <h2>Aaj ke visit</h2>
-        {houseDraft ? (
-        <section className="panel" id="new-household">
-          <h2>Naya ghar</h2>
-          <p className="readback" id="house-readback">{houseDraft.readback}</p>
-          <button type="button" className="primary" id="confirm-household" onClick={() => void runTranscript("haan", null, [])}>
-            Sahi hai
-          </button>
-        </section>
-      ) : null}
-      {dueRows.length === 0 ? <p className="fine">Aaj koi ghar due nahi.</p> : null}
-        <ul className="visits">
-          {dueRows.map((row) => (
-            <li key={row.household.id}>
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => {
-                  setHouseholdId(row.household.id)
-                  setCard(null)
-                  setUtterances([])
-                }}
-              >
-                {row.household.name.split(" ")[0]} · {row.kind} · {row.next}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="panel" id="escalation-queue">
-        <h2>
-          Patient inbox{" "}
-          {inbox && inbox.now > 0 ? <span className="badge" id="escalation-badge">{inbox.now} now</span> : null}
-        </h2>
+      <section id="escalation-queue">
         {inbox && inbox.now > 0 ? (
-          <p className="error" id="asha-notify">
-            {inbox.now === 1 ? "1 patient needs" : `${inbox.now} patients need`} you now
+          <div className="alert">
+            <h2>
+              <Icon name="alert" />
+              <span id="asha-notify">Need you now</span>
+              <span className="count-pill" id="escalation-badge" aria-label={`${inbox.now} patients`}>{inbox.now}</span>
+            </h2>
+            <ul>
+              {inbox.urgent.map((item) => (
+                <li key={item.id}>
+                  <strong>{item.household_name}</strong>
+                  <div>{item.text}</div>
+                  <div className="row">
+                    <button type="button" className="ghost" onClick={() => startFromInbox(item.household_id)}><Icon name="mic" />Start visit</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="fine"><a href="/inbox" id="inbox-link">Open the inbox</a></p>
+          </div>
+        ) : (
+          <p className="all-clear">
+            <Icon name="check" />
+            <span>
+              {inbox ? "No patient needs you urgently." : "Patient questions show here when online."}
+              {inbox && inbox.this_week > 0 ? <> <a href="/inbox" id="inbox-link">{inbox.this_week} asked for a visit this week</a>.</> : null}
+            </span>
           </p>
-        ) : null}
-        {!inbox ? <p className="fine">Patient questions show here when online.</p> : null}
-        {inbox && inbox.now === 0 ? <p className="fine">Nobody needs you urgently.{inbox.this_week > 0 ? ` ${inbox.this_week} asked for a visit this week.` : ""}</p> : null}
-        <ul className="visits">
-          {(inbox?.urgent ?? []).map((item) => (
-            <li key={item.id}>
-              <strong>{item.household_name}</strong>
-              <span className={`tag level-${item.triage.level}`}>{item.triage.level === "emergency" ? "Emergency" : "Urgent"}</span>
-              <div className="meta">{item.text}</div>
-              <div className="row">
-                <button type="button" className="ghost" onClick={() => startFromInbox(item.household_id)}>Start visit</button>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <p className="fine"><a href="/inbox" id="inbox-link">Open the inbox{inbox && inbox.this_week > 0 ? ` (${inbox.this_week} visit${inbox.this_week === 1 ? "" : "s"} this week)` : ""}</a></p>
+        )}
       </section>
 
-      <section className="panel">
-        <label htmlFor="household">Household</label>
+      <section className="panel" id="visit">
+        <label htmlFor="household" className="block-title">{WHICH_HOUSE[uiLang]}</label>
         <select
           id="household"
           value={householdId}
@@ -553,41 +523,39 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
             </option>
           ))}
         </select>
-        <div className="row">
+        <div className="mic-stage">
           <button type="button" id="mic" data-state={listening ? "listening" : busy ? "processing" : "idle"} className="mic" aria-pressed={listening} onClick={() => void onMic()} disabled={busy || !online || noMic}>
-            {listening ? copy.stop : copy.mic}
+            <Icon name={listening ? "stop" : "mic"} size={64} />
           </button>
+          <p className="mic-hint">{listening ? copy.stop : copy.mic}</p>
+          {listening ? <p id="listening-state" className="fine">Listening…</p> : null}
+          {noMic ? <p id="no-mic" className="fine">This browser has no microphone speech. Type the visit below.</p> : null}
         </div>
-        {listening ? <p id="listening-state">Listening…</p> : null}
-        {noMic ? <p id="no-mic">This browser has no microphone speech. Type the visit below.</p> : null}
-        <div className="row">
-          <button type="button" className="ghost" id="demo-visit-1" onClick={() => { setHouseholdId("hh-meena"); setDraft(DEMO_MEENA); void runTranscript(DEMO_MEENA, null, [], "hh-meena") }}>
-            {copy.demo1}
-          </button>
-          <button type="button" className="ghost" id="demo-visit-2" onClick={() => { setHouseholdId("hh-ramesh"); setDraft(DEMO_RAMESH); void runTranscript(DEMO_RAMESH, null, [], "hh-ramesh") }}>
-            {copy.demo2}
-          </button>
-        </div>
-        <p className="fine" id="speech-note">{copy.speechNote}</p>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            void runTranscript(draft, card, utterances)
-          }}
-        >
-          <label htmlFor="transcript">{copy.type}</label>
-          <textarea
-            id="transcript"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder={DEMO_MEENA}
-          />
+        <details className="type-toggle" open={typing} onToggle={(event) => setTyping((event.target as HTMLDetailsElement).open)}>
+          <summary><Icon name="keyboard" />{copy.type}</summary>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              void runTranscript(draft, card, utterances)
+            }}
+          >
+            <label htmlFor="transcript" className="fine">{copy.speechNote}</label>
+            <textarea id="transcript" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={DEMO_MEENA} />
+            <div className="row">
+              <button className="primary wide" id="fill-card" type="submit" disabled={busy || listening}>
+                {card ? copy.correct : copy.fill}
+              </button>
+            </div>
+          </form>
           <div className="row">
-            <button className="primary" id="fill-card" type="submit" disabled={busy || listening}>
-              {card ? copy.correct : copy.fill}
+            <button type="button" className="ghost" id="demo-visit-1" onClick={() => { setHouseholdId("hh-meena"); setDraft(DEMO_MEENA); void runTranscript(DEMO_MEENA, null, [], "hh-meena") }}>
+              {copy.demo1}
+            </button>
+            <button type="button" className="ghost" id="demo-visit-2" onClick={() => { setHouseholdId("hh-ramesh"); setDraft(DEMO_RAMESH); void runTranscript(DEMO_RAMESH, null, [], "hh-ramesh") }}>
+              {copy.demo2}
             </button>
           </div>
-        </form>
+        </details>
         {utterances.length > 0 ? (
           <p className="heard">
             <span>Heard: </span>
@@ -596,10 +564,22 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
         ) : null}
       </section>
 
+      {houseDraft ? (
+        <section className="panel visit-card" id="new-household">
+          <h2>Naya ghar</h2>
+          <p className="readback" id="house-readback">{houseDraft.readback}</p>
+          <div className="row">
+            <button type="button" className="primary" id="confirm-household" onClick={() => void runTranscript("haan", null, [])}>
+              <Icon name="check" />Sahi hai
+            </button>
+          </div>
+        </section>
+      ) : null}
+
       {card && fields ? (
         <section className="panel visit-card" aria-live="polite">
           <h2>Visit card</h2>
-          {card.high_risk.flag ? <div className="risk-flag" id="fired-rules">{card.high_risk.message}. {card.high_risk.reasons.join(", ")}</div> : <div className="calm">No danger sign on the checklist.</div>}
+          {card.high_risk.flag ? <div className="risk-flag" id="fired-rules"><Icon name="alert" /><span>{card.high_risk.message}. {card.high_risk.reasons.join(", ")}</span></div> : <div className="calm">No danger sign on the checklist.</div>}
           <p>{card.household_name} · {card.visit_type} · {card.language}</p>
           <p className="fine">{household?.pregnant ? `pregnant, ${household.pregnancy_week} weeks` : household?.note}</p>
           <label htmlFor="field-sys">BP</label>
@@ -627,16 +607,43 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           <input id="field-tb" inputMode="numeric" value={fields.tb_doses_missed ?? ""} onChange={(event) => editCard({ tb_doses_missed: event.target.value === "" ? null : Number(event.target.value) })} />
           <p className="readback" id="readback">{card.readback}</p>
           <div className="row" id="confirm-row">
-            <button type="button" className="ghost" id="confirm-replay" onClick={() => void speak(card.readback, card.language)}>{copy.replay}</button>
-            <button type="button" className="ghost" id="confirm-correct" onClick={() => document.getElementById("transcript")?.focus()}>{copy.correct}</button>
-            <button type="button" className="primary" id="confirm-save" onClick={() => void save(card, utterances)}>{copy.save}</button>
+            <button type="button" className="ghost" id="confirm-replay" onClick={() => void speak(card.readback, card.language)}><Icon name="speaker" />{copy.replay}</button>
+            <button type="button" className="ghost" id="confirm-correct" onClick={() => { setTyping(true); window.setTimeout(() => document.getElementById("transcript")?.focus(), 0) }}><Icon name="keyboard" />{copy.correct}</button>
+            <button type="button" className="primary" id="confirm-save" onClick={() => void save(card, utterances)}><Icon name="check" />{copy.save}</button>
           </div>
           <p className="fine">{extractor}</p>
         </section>
       ) : null}
 
+      <section className="panel" id="due-list">
+        <h2>{DUE_TITLE[uiLang]}</h2>
+        {dueRows.length === 0 ? <p className="fine">{NONE_DUE[uiLang]}</p> : null}
+        <div className="due">
+          {dueRows.map((row) => (
+            <button
+              key={row.household.id}
+              type="button"
+              className={`due-row ${row.kind}`}
+              onClick={() => {
+                setHouseholdId(row.household.id)
+                setCard(null)
+                setUtterances([])
+                document.getElementById("visit")?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }}
+            >
+              <Icon name="home" size={30} />
+              <span>
+                <strong>{row.household.name}</strong>
+                <span className="when">{DUE_WORD[row.kind === "overdue" ? "overdue" : "today"][uiLang]}</span>
+                <span className="meta"> · {row.household.note}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       <section className="panel">
-        <h2>{copy.today}</h2>
+        <h2>{SAVED_TITLE[uiLang]}</h2>
         {visits.length === 0 ? <p className="fine">{copy.noVisits}</p> : null}
         <ul className="visits">
           {visits.map((visit) => (
@@ -660,6 +667,24 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           ))}
         </ul>
       </section>
+
+      <details className="more" open={Boolean(card?.high_risk.flag)}>
+        <summary><Icon name="alert" />{SIGNS_TITLE[uiLang]}</summary>
+        <ul className="checks" id="checklist">
+          {DANGER_SIGNS.map((sign) => {
+            const hit = card?.high_risk.reasons.includes(sign) ?? false
+            return (
+              <li key={sign} className={hit ? "hit" : undefined}>
+                {hit ? "●" : "○"} {copy.signs[sign] ?? sign}
+              </li>
+            )
+          })}
+        </ul>
+        <p className="fine" id="checklist-source">{CHECKLIST_SOURCE} {REFER_TO_PHC}</p>
+      </details>
+
+      <p className="demo-strip"><strong>DEMO</strong> fictional households, not real patients. No Aadhaar. {DEMO_VILLAGE}.{gnaniConfigured ? "" : " Browser voice."}</p>
+      <div className="row"><ModeSwitch current="asha" /></div>
       <AshaNav current="home" />
     </main>
   )

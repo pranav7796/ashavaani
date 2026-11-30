@@ -1,4 +1,5 @@
 import { AshaNav } from "@/components/BottomNav"
+import { Icon } from "@/components/Icon"
 import { DEMO_VILLAGE } from "@/lib/households"
 import { listQueries } from "@/lib/server/store"
 import { topicById } from "@/lib/triage/content"
@@ -60,16 +61,21 @@ export default async function InboxPage() {
   return (
     <main className="app">
       <header className="top">
-        <h1>Patient inbox</h1>
-        <p>Last 7 days · {DEMO_VILLAGE}</p>
+        <p className="brand">AshaVaani</p>
+        <h1 className="hello">Patient inbox</h1>
+        <p className="hello-sub">Questions from the last 7 days</p>
       </header>
-      <div className="banner">DEMO DATA — fictional households, not real patients.</div>
-      <p className="fine" id="inbox-counts">
+      <div className="counts">
+        <div className="count now"><b>{now.length}</b>Need you now</div>
+        <div className="count week"><b>{week.length}</b>Visit this week</div>
+        <div className="count ai"><b>{handledShare}%</b>Answered by AshaVaani</div>
+      </div>
+      <p className="fine" id="inbox-counts" hidden>
         Questions: {all.length}. Need you now: {now.length}. Visit this week: {week.length}. Answered by AshaVaani: {handledShare}%.
       </p>
 
       <section className="panel urgent-panel" id="inbox-now">
-        <h2>Need you now ({now.length})</h2>
+        <h2><Icon name="alert" />Need you now ({now.length})</h2>
         {now.length === 0 ? <p className="fine">Nothing urgent.</p> : null}
         <ul className="visits">
           {now.map((query) => (
@@ -79,7 +85,7 @@ export default async function InboxPage() {
       </section>
 
       <section className="panel" id="inbox-week">
-        <h2>Visit this week ({week.length})</h2>
+        <h2><Icon name="home" />Visit this week ({week.length})</h2>
         {week.length === 0 ? <p className="fine">No visits requested.</p> : null}
         <ul className="visits">
           {week.map((query) => (
@@ -100,8 +106,9 @@ export default async function InboxPage() {
       ) : null}
 
       <section className="panel" id="inbox-ai">
-        <details>
-          <summary><strong>Answered by AshaVaani ({ai.length})</strong> <span className="fine">Check these. Move any that need you.</span></summary>
+        <details className="more">
+          <summary><Icon name="leaf" />Answered by AshaVaani ({ai.length})</summary>
+          <p className="fine">Check these. Move any that need you to a visit.</p>
           {ai.length === 0 ? <p className="fine">None.</p> : null}
           <ul className="visits">
             {ai.map((query) => (
@@ -113,8 +120,8 @@ export default async function InboxPage() {
 
       {resolved.length > 0 ? (
         <section className="panel" id="inbox-resolved">
-          <details>
-            <summary><strong>Resolved ({resolved.length})</strong></summary>
+          <details className="more">
+            <summary><Icon name="check" />Resolved ({resolved.length})</summary>
             <ul className="visits">
               {resolved.map((query) => (
                 <Item key={query.id} query={query} actions={<Action id={query.id} action="reopen" label="Reopen" />} />
@@ -124,7 +131,8 @@ export default async function InboxPage() {
         </section>
       ) : null}
 
-      <p className="notice">Patients are told to call 108 for danger signs before you see this. Triage rules are a draft and need medical review before real use.</p>
+      <p className="foot">Patients are told to call 108 for danger signs before you see this. Triage rules are a draft and need medical review before real use.</p>
+      <p className="demo-strip"><strong>DEMO</strong> fictional households, not real patients. {DEMO_VILLAGE}.</p>
       <AshaNav current="inbox" />
     </main>
   )

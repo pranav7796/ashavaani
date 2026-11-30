@@ -2,15 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { PatientNav } from "@/components/BottomNav"
+import { Icon, type IconName } from "@/components/Icon"
+import { LangSwitch } from "@/components/LangSwitch"
 import { ModeSwitch } from "@/components/ModeSwitch"
 import { localISO } from "@/lib/due"
 import { HOUSEHOLDS, householdById, householdLabel } from "@/lib/households"
 import { loadUiLang, saveUiLang, type UiLang } from "@/lib/i18n"
 import { saveMode } from "@/lib/mode"
-import { PATIENT_STRINGS } from "@/lib/patient-i18n"
+import { PATIENT_STRINGS, type TileId } from "@/lib/patient-i18n"
 import { CONTENT_NOTE, topicById } from "@/lib/triage/content"
 import { triageWithRules } from "@/lib/triage/rules"
-import type { PatientQuery } from "@/lib/triage/types"
+import type { PatientQuery, TriageLevel } from "@/lib/triage/types"
 import type { Household } from "@/lib/types"
 import { browserSttSupported, listenInBrowser, speakInBrowser } from "@/lib/voice/browser"
 import { openWavRecorder } from "@/lib/voice/record"
@@ -48,6 +50,39 @@ function medsFor(household: Household): Med[] {
   return []
 }
 
+const LEVEL_ICON: Record<TriageLevel, IconName> = { emergency: "alert", urgent: "clock", visit: "home", self_care: "leaf" }
+
+const TILE_ICON: Record<TileId, IconName> = {
+  iron: "pill",
+  food: "bowl",
+  nausea: "chat",
+  checkup: "calendar",
+  breastfeed: "baby",
+  babycare: "baby",
+  mother: "person",
+  vaccine: "check",
+  tb: "pill",
+  reminder: "clock",
+  asha: "home",
+}
+
+/** The picture buttons that fit this person. The ASHA button is always last. */
+function tilesFor(household: Household): TileId[] {
+  if (household.status === "tb") return ["tb", "reminder", "asha"]
+  if (household.status === "child") return ["vaccine", "breastfeed", "babycare", "asha"]
+  if (household.status === "postnatal") return ["breastfeed", "babycare", "mother", "iron", "asha"]
+  if (household.pregnant) return ["iron", "food", "nausea", "checkup", "asha"]
+  return ["reminder", "asha"]
+}
+
+/** "30 November". */
+function formatDate(iso: string, lang: UiLang): string {
+  const date = new Date(`${iso}T00:00:00`)
+  if (Number.isNaN(date.getTime())) return iso
+  // The Hindi and Kannada screens are written in Latin letters, so the date is too.
+  return date.toLocaleDateString("en-IN", { day: "numeric", month: "long" })
+}
+
 function statusLabel(query: Shown, lang: UiLang): string {
   const copy = PATIENT_STRINGS[lang]
   if (query.queued) return copy.status.queued
@@ -68,6 +103,7 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
   const [online, setOnline] = useState(true)
   const [taken, setTaken] = useState<string[]>([])
   const [syncedToast, setSyncedToast] = useState(false)
+  const [typing, setTyping] = useState(false)
   const stopRef = useRef<(() => void) | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
@@ -78,10 +114,19 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
   useEffect(() => {
     setLang(loadUiLang())
     setOnline(navigator.onLine)
+    // Speech needs the network, or a key for server voice. Without it, show typing straight away.
+    if (!navigator.onLine || (!browserSttSupported() && !gnaniConfigured)) setTyping(true)
     const stored = window.localStorage.getItem(WHO_KEY)
     if (stored && householdById(stored)) setWhoId(stored)
     setReady(true)
   }, [])
+
+  // A new answer can land below the fold. Bring it into view.
+  useEffect(() => {
+    if (!latest) return
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    document.getElementById("answer")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" })
+  }, [latest?.id, latest?.triage.level])
 
   useEffect(() => {
     if (!medsKey) return
@@ -133,7 +178,10 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
     if (!whoId) return
     void sync()
     const onOnline = () => void sync()
-    const onOffline = () => setOnline(false)
+    const onOffline = () => {
+      setOnline(false)
+      setTyping(true)
+    }
     window.addEventListener("online", onOnline)
     window.addEventListener("offline", onOffline)
     const timer = window.setInterval(() => void sync(), 15000)
@@ -271,131 +319,153 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
     window.localStorage.setItem(medsKey, JSON.stringify(next))
   }
 
-  const langRow = (
-    <div className="row" id="language-switch">
-      <button type="button" className={lang === "hi" ? "lang on" : "lang"} onClick={() => chooseLang("hi")}>हिंदी</button>
-      <button type="button" className={lang === "kn" ? "lang on" : "lang"} onClick={() => chooseLang("kn")}>ಕನ್ನಡ</button>
-      <button type="button" className={lang === "en" ? "lang on" : "lang"} onClick={() => chooseLang("en")}>English</button>
-    </div>
-  )
-
   const pendingCount = history.filter((query) => query.queued).length
+  const isChild = who?.status === "child"
+  const tiles = who ? tilesFor(who) : []
 
   const header = (
     <header className="top">
       <div className="title-row">
-        <h1>AshaVaani</h1>
+        <p className="brand">AshaVaani</p>
         <span id="net-status" className={online ? "net on" : "net off"}>{online ? "Online" : "Offline"}</span>
         {pendingCount > 0 ? <span className="badge" id="patient-pending">{pendingCount} pending</span> : null}
+        <a className="sos-call" href="tel:108" id="sos" aria-label={copy.call108}>
+          <Icon name="phone" size={22} />
+          108
+        </a>
       </div>
-      <ModeSwitch current="patient" />
-      <p id="patient-greeting">{copy.title}</p>
+      <LangSwitch lang={lang} onChange={chooseLang} />
     </header>
   )
 
-  const sos = (
-    <div className="sos" id="sos">
-      <span>{copy.emergency}</span>
-      <a className="sos-call" href="tel:108">{copy.call108}</a>
-    </div>
-  )
-
-  if (!ready) return <main className="app">{header}<PatientNav /></main>
+  if (!ready) return <main className="app">{header}<PatientNav lang={lang} current="ask" /></main>
 
   if (!who) {
     return (
       <main className="app">
         {header}
-        <div className="banner">DEMO DATA — fictional households, not real patients.</div>
-        {langRow}
         <section className="panel" id="patient-picker">
-          <h2>{copy.whoAreYou}</h2>
+          <h1 className="hello">{copy.picker}</h1>
           <p className="fine">{copy.demoPick}</p>
-          <ul className="visits">
+          <div className="people">
             {HOUSEHOLDS.filter((household) => household.status !== "general").map((household) => (
-              <li key={household.id}>
-                <button type="button" className="ghost wide" id={`pick-${household.id}`} onClick={() => choose(household.id)}>{householdLabel(household)}</button>
-              </li>
+              <button key={household.id} type="button" className="person" id={`pick-${household.id}`} onClick={() => choose(household.id)}>
+                <span className="avatar" aria-hidden="true">{household.name.charAt(0)}</span>
+                <span>
+                  <strong>{household.name}</strong>
+                  <span className="meta">{householdLabel(household).split(" · ").slice(2).join(", ")}</span>
+                </span>
+              </button>
             ))}
-          </ul>
+          </div>
         </section>
-        <PatientNav />
+        <p className="demo-strip"><strong>DEMO</strong> fictional households, not real patients.</p>
+        <div className="row"><ModeSwitch current="patient" /></div>
+        <PatientNav lang={lang} current="ask" />
       </main>
     )
   }
 
   const meds = medsFor(who)
-  const isChild = who.status === "child"
+  const firstName = who.name.split(" ")[0]
 
   return (
     <main className="app">
       {header}
-      <div className="banner">DEMO DATA — {householdLabel(who)}</div>
-      <div className="row">
-        <button type="button" className="ghost" id="change-patient" onClick={() => choose(null)}>{copy.changeUser}</button>
-      </div>
-      {langRow}
-      {sos}
-      {online ? null : <div className="notice" id="offline-note">{copy.offline}</div>}
-      {error ? <div className="error">{error}</div> : null}
-      {syncedToast ? <p className="saved" id="synced-toast">Synced ✓</p> : null}
 
-      <section className="panel" id="patient-dashboard">
-        <h2>{copy.ask}</h2>
-        <button type="button" className="mic" data-state={listening ? "listening" : busy ? "processing" : "idle"} id="patient-mic" onClick={() => void onMic()} disabled={busy}>
-          {listening ? copy.stop : copy.mic}
-        </button>
-        <label htmlFor="patient-transcript" className="fine">{copy.askHint}</label>
-        <textarea id="patient-transcript" value={text} onChange={(event) => setText(event.target.value)} />
-        <div className="row">
-          <button type="button" className="primary" id="patient-send" onClick={() => void ask(text)} disabled={busy || !text.trim()}>
-            {busy ? copy.waiting : copy.send}
+      <section id="patient-dashboard">
+        <h1 className="hello" id="patient-greeting">{copy.hello(firstName)}</h1>
+        <p className="hello-sub">{copy.helloSub}</p>
+
+        <div className="mic-stage">
+          <button
+            type="button"
+            className="mic"
+            id="patient-mic"
+            data-state={listening ? "listening" : busy ? "processing" : "idle"}
+            aria-pressed={listening}
+            onClick={() => void onMic()}
+            disabled={busy}
+          >
+            <Icon name={listening ? "stop" : "mic"} size={64} />
+            <span>{listening ? copy.stop : busy ? copy.waiting : ""}</span>
           </button>
+          <p className="mic-hint">{listening ? copy.listening : busy ? copy.waiting : copy.tapToSpeak}</p>
         </div>
-        <div className="row chips">
-          {copy.samples.map((sample) => (
-            <button key={sample} type="button" className="chip" onClick={() => void ask(sample)} disabled={busy}>{sample}</button>
+
+        {online ? null : <div className="notice" id="offline-note">{copy.offline}</div>}
+        {error ? <div className="error">{error}</div> : null}
+        {syncedToast ? <p className="saved" id="synced-toast">Synced ✓</p> : null}
+
+        <details className="type-toggle" open={typing} onToggle={(event) => setTyping((event.target as HTMLDetailsElement).open)}>
+          <summary><Icon name="keyboard" />{copy.typeInstead}</summary>
+          <label htmlFor="patient-transcript" className="fine">{copy.askHint}</label>
+          <textarea id="patient-transcript" value={text} onChange={(event) => setText(event.target.value)} />
+          <div className="row">
+            <button type="button" className="primary wide" id="patient-send" onClick={() => void ask(text)} disabled={busy || !text.trim()}>
+              {busy ? copy.waiting : copy.send}
+            </button>
+          </div>
+        </details>
+      </section>
+
+      {latest ? (
+        <section className={`answer level-${latest.triage.level}`} id="answer" aria-live="polite">
+          <div className="answer-head">
+            <Icon name={LEVEL_ICON[latest.triage.level]} />
+            <p className="level-tag">{copy.level[latest.triage.level]}</p>
+          </div>
+          <p className="reply" id="reply">{latest.triage.reply}</p>
+          {latest.triage.level === "emergency" ? (
+            <a className="sos-call big" href="tel:108"><Icon name="phone" />{copy.call108}</a>
+          ) : null}
+          <div className="row">
+            <button type="button" className="ghost" onClick={() => void speak(latest.triage.reply)}><Icon name="speaker" />{copy.listenAgain}</button>
+          </div>
+          <p className="you-said">“{latest.text}” · <span id="answer-status">{statusLabel(latest, lang)}</span></p>
+          {topicById(latest.triage.topic) ? (
+            <p className="fine" id="answer-source">{topicById(latest.triage.topic)!.source} {CONTENT_NOTE}.</p>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section className="panel" id="quick">
+        <h2>{copy.orTap}</h2>
+        <div className="tiles">
+          {tiles.map((id) => (
+            <button key={id} type="button" className={id === "asha" ? "tile tile-asha" : "tile"} onClick={() => void ask(copy.tiles[id].ask)} disabled={busy}>
+              <Icon name={TILE_ICON[id]} />
+              {copy.tiles[id].label}
+            </button>
           ))}
         </div>
       </section>
 
-      {latest ? (
-        <section className={`panel answer level-${latest.triage.level}`} id="answer">
-          <p className="level-tag">{copy.level[latest.triage.level]}</p>
-          <p className="you-said">“{latest.text}”</p>
-          <p className="reply" id="reply">{latest.triage.reply}</p>
-          {latest.triage.level === "emergency" ? <a className="sos-call big" href="tel:108">{copy.call108}</a> : null}
-          {topicById(latest.triage.topic) ? (
-            <p className="fine" id="answer-source">{topicById(latest.triage.topic)!.source} {CONTENT_NOTE}.</p>
-          ) : null}
-          <div className="row">
-            <button type="button" className="ghost" onClick={() => void speak(latest.triage.reply)}>{copy.listenAgain}</button>
-            <span className="meta" id="answer-status">{statusLabel(latest, lang)}</span>
-          </div>
-        </section>
-      ) : null}
-
       <section className="panel" id="today">
         <h2>{copy.today}</h2>
         {meds.length > 0 ? (
-          <>
-            <p className="fine">{copy.medicines}</p>
-            <ul className="checks">
-              {meds.map((med) => (
-                <li key={med.id}>
-                  <label className="inline">
-                    <input type="checkbox" checked={taken.includes(med.id)} onChange={() => toggleMed(med.id)} /> {copy.meds[med.id]}
-                    {taken.includes(med.id) ? <span className="tag ok">{copy.taken}</span> : null}
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </>
+          <div className="meds">
+            {meds.map((med) => {
+              const done = taken.includes(med.id)
+              return (
+                <button key={med.id} type="button" className="med" aria-pressed={done} onClick={() => toggleMed(med.id)}>
+                  <span className="box"><Icon name="check" size={26} /></span>
+                  <span>
+                    {copy.meds[med.id]}
+                    {done ? <span className="meta"> · {copy.taken}</span> : null}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
         ) : null}
-        <dl>
-          <dt>{isChild ? copy.nextVaccine : copy.nextCheckup}</dt>
-          <dd id="next-date">{who.next_date ?? copy.noDate}</dd>
-        </dl>
+        <div className="next-date">
+          <Icon name="calendar" />
+          <span>
+            <span className="meta">{isChild ? copy.nextVaccine : copy.nextCheckup}</span>
+            <strong id="next-date">{who.next_date ? formatDate(who.next_date, lang) : copy.noDate}</strong>
+          </span>
+        </div>
       </section>
 
       <section className="panel" id="my-questions">
@@ -403,19 +473,24 @@ export default function Patient({ gnaniConfigured }: { gnaniConfigured: boolean 
         {history.length === 0 ? <p className="fine">{copy.none}</p> : null}
         <ul className="visits">
           {history.map((query) => (
-            <li key={query.id}>
-              <span className={`tag level-${query.triage.level}`}>{copy.level[query.triage.level]}</span>
-              <div>{query.text}</div>
-              <div className="meta">
-                {new Date(query.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {statusLabel(query, lang)}
-              </div>
+            <li key={query.id} className="q-row">
+              <span className={`dot level-${query.triage.level}`} aria-hidden="true" />
+              <span>
+                <p className="q-text">{query.text}</p>
+                <span className="meta">{copy.level[query.triage.level]} · {statusLabel(query, lang)}</span>
+              </span>
             </li>
           ))}
         </ul>
       </section>
 
-      <p className="notice" id="disclaimer">{copy.disclaimer}</p>
-      <PatientNav />
+      <p className="foot" id="disclaimer">{copy.disclaimer}</p>
+      <p className="demo-strip">
+        <strong>DEMO</strong> {householdLabel(who)}.{" "}
+        <button type="button" className="linkish" id="change-patient" onClick={() => choose(null)}>{copy.changeUser}</button>
+      </p>
+      <div className="row"><ModeSwitch current="patient" /></div>
+      <PatientNav lang={lang} current="ask" />
     </main>
   )
 }
