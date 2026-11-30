@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic"
 export async function GET() {
   const start = new Date()
   start.setHours(0, 0, 0, 0)
-  const escalations = listQueries({ since: start.toISOString() })
+  const escalations = (await listQueries({ since: start.toISOString() }))
     .filter((row) => row.triage.level !== "self_care")
     .map((row) => ({
       id: row.id,

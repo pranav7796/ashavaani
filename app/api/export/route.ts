@@ -3,12 +3,12 @@ import { listSyncedToday } from "@/lib/server/store"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
-export function GET(request: Request) {
+export async function GET(request: Request) {
   const url = new URL(request.url)
   const flagged = url.searchParams.get("flagged") === "1"
   const type = url.searchParams.get("type") || ""
   const ward = url.searchParams.get("ward") || ""
-  const rows = listSyncedToday().filter((visit) => {
+  const rows = (await listSyncedToday()).filter((visit) => {
     if (flagged && !visit.high_risk) return false
     if (type && visit.visit_type !== type) return false
     if (ward && visit.ward !== ward) return false

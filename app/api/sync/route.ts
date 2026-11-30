@@ -18,6 +18,6 @@ function asVisit(value: unknown): SavedVisit | null {
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { visits?: unknown } | null
   const visits = Array.isArray(body?.visits) ? body.visits.map(asVisit).filter((visit): visit is SavedVisit => visit != null) : []
-  const ids = upsertVisits(visits)
+  const ids = await upsertVisits(visits)
   return Response.json({ ok: true, ids })
 }

@@ -1,6 +1,6 @@
 import { AshaNav } from "@/components/BottomNav"
 import { LiveEscalations } from "@/components/LiveEscalations"
-import { lastSyncAt, listQueries, listSyncedToday } from "@/lib/server/store"
+import { lastSyncAt, listQueries, listSyncedToday, tursoConfigured } from "@/lib/server/store"
 import { DEMO_VILLAGE } from "@/lib/households"
 import { REFER_TO_PHC } from "@/lib/risk"
 
@@ -16,7 +16,7 @@ export default async function SupervisorPage({
   const flaggedOnly = query.flagged === "1"
   const type = query.type || ""
   const ward = query.ward || ""
-  const all = listSyncedToday()
+  const all = await listSyncedToday()
   const visits = all.filter((visit) => {
     if (flaggedOnly && !visit.high_risk) return false
     if (type && visit.visit_type !== type) return false
@@ -26,7 +26,7 @@ export default async function SupervisorPage({
   const flaggedCount = all.filter((visit) => visit.high_risk).length
   const start = new Date()
   start.setHours(0, 0, 0, 0)
-  const escalations = listQueries({ since: start.toISOString() }).filter((row) => row.triage.level !== "self_care")
+  const escalations = (await listQueries({ since: start.toISOString() })).filter((row) => row.triage.level !== "self_care")
   const params = new URLSearchParams()
   if (flaggedOnly) params.set("flagged", "1")
   if (type) params.set("type", type)
@@ -39,11 +39,11 @@ export default async function SupervisorPage({
         <p>Today&apos;s synced visits · {DEMO_VILLAGE}</p>
       </header>
       <div className="banner">DEMO DATA — fictional households, not real patients. No Aadhaar.</div>
-      {process.env["VERCEL"] ? (
+      {process.env["VERCEL"] && !tursoConfigured() ? (
         <div className="notice">Live demo: server sync data may reset. Run with Docker for persistence.</div>
       ) : null}
       <p className="fine" id="day-counts">Today: {all.length}. Flagged: {flaggedCount}. Showing: {visits.length}.</p>
-      <p className="fine" id="last-sync">Last sync: {lastSyncAt() ?? "never"}</p>
+      <p className="fine" id="last-sync">Last sync: {(await lastSyncAt()) ?? "never"}</p>
       <form className="panel" id="supervisor-filters" method="get">
         <label><input type="checkbox" name="flagged" value="1" defaultChecked={flaggedOnly} /> Flagged only</label>
         <label htmlFor="filter-type">Visit type</label>
