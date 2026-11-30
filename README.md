@@ -32,6 +32,14 @@ One tap switches Hindi, Kannada, and English. The choice is remembered. Read-bac
 
 `docker compose up` builds the image the first time. Synced visits are stored in SQLite on the `ashavaani-data` volume, so they are still there after a restart.
 
+## Patient / family
+
+The first screen has **ASHA** and **Patient / family**. Patient mode is a demo: pick Meena, Radha, Kamala, or Ramesh. No login, no Aadhaar, no phone number.
+
+Typed or spoken text is checked only against the same danger-sign checklist. A match, or anything unclear, shows one fixed line: “Your ASHA has been notified. If severe, go to PHC / call 108 now.” Routine questions open a fixed card from `data/info-cards.json` (version on the file). Cards are Hindi, Kannada, and English, cite NHM, MoHFW, WHO, or NTEP, and say “Approved demo content - reviewed list, not medical advice.” Patient mode does not call the LLM.
+
+Escalations sit on the phone and sync through `/api/sync`. The ASHA home queue lists them. **Mark seen** or **Start visit**. The supervisor page lists them too.
+
 ## Features
 
 - Hindi, Kannada, and English, with the read-back in the language that was spoken.
