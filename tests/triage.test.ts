@@ -19,6 +19,13 @@ test("bleeding in pregnancy is an emergency with 108 advice", () => {
   assert.match(result.reply, /108/)
 })
 
+test("Devanagari headache with blurred vision in pregnancy is an emergency", () => {
+  // Gnani writes सिरदर्द joined; it must still match the danger sign.
+  const result = triageWithRules({ text: "बहुत तेज सिरदर्द और धुंधला दिख रहा है, 7 महीने pregnant", household: meena, lang: "hi" })
+  assert.equal(result.level, "emergency")
+  assert.match(result.reply, /108/)
+})
+
 test("anaemia and blood-test wording is not read as bleeding", () => {
   const anaemia = triageWithRules({ text: "khoon ki kami ke liye iron ki goli kab lun", household: meena, lang: "hi" })
   assert.equal(anaemia.level, "self_care")

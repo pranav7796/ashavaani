@@ -1,6 +1,20 @@
 /** Longer phrases first. Native-script words become the roman tokens the parser knows. */
 const PHRASES: [string, string][] = [
+  ["आज किसके घर", " aaj kiske ghar "],
+  ["तेज़ बुखार", " tez bukhaar "],
   ["तेज बुखार", " tez bukhaar "],
+  // Speech-to-text often writes these joined, with no space.
+  ["सिरदर्द", " sir dard "],
+  ["सरदर्द", " sir dard "],
+  ["धुंधला", " dhundhla "],
+  ["धुंधली", " dhundhla "],
+  ["धुँधला", " dhundhla "],
+  ["प्रेग्नेंट", " pregnant "],
+  ["प्रेगनेंट", " pregnant "],
+  ["गर्भवती", " garbhavati "],
+  ["महीने", " mahine "],
+  ["महीना", " mahina "],
+  ["बाय", " by "],
   ["पेट में दर्द", " pete dard "],
   ["पेट दर्द", " pete dard "],
   ["सिर दर्द", " sir dard "],

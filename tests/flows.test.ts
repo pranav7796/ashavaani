@@ -57,6 +57,21 @@ test("six months pregnant with BP 150 and swelling is high risk", () => {
   assert.ok(card.high_risk.reasons.some((reason) => reason.includes("Swelling")))
 })
 
+test("Devanagari speech-to-text visit gets the same BP flag", () => {
+  const card = extractWithRules({
+    transcript: "बीपी 150 बाय 100, 6 महीने प्रेग्नेंट, पैर में सूजन",
+    household: meena,
+  })
+  assert.equal(card.fields.bp_systolic, 150)
+  assert.equal(card.fields.bp_diastolic, 100)
+  assert.equal(card.fields.pregnancy_week, 24)
+  assert.ok(card.high_risk.reasons.some((reason) => reason.includes("140/90")))
+})
+
+test("Devanagari due-list question is the due intent", () => {
+  assert.equal(parseIntent("आज किसके घर जाना है?").kind, "due")
+})
+
 test("English visit reads back in English", () => {
   const card = extractWithRules({
     transcript: "weight 58 kg, gave iron tablets, stomach pain",
