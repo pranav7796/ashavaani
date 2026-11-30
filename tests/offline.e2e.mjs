@@ -13,7 +13,7 @@ await warm.goto(base + "/", { waitUntil: "domcontentloaded" })
 await warm.waitForFunction(async () => {
   const ready = await navigator.serviceWorker?.ready
   if (!ready?.active) return false
-  const cache = await caches.open("ashavaani-v4")
+  const cache = await caches.open("ashavaani-v5")
   return Boolean(await cache.match("/"))
 })
 const localStt = await warm.evaluate(() => {

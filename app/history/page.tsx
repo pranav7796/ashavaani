@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { AshaNav } from "@/components/BottomNav"
 import { formatComplaints } from "@/lib/complaints"
 import { listVisits } from "@/lib/db"
 import { HOUSEHOLDS, householdById } from "@/lib/households"
@@ -25,7 +26,6 @@ export default function HistoryPage() {
       <header className="top">
         <h1>History</h1>
         <p>{name || "All households"}</p>
-        <p><a href="/">AshaVaani</a></p>
       </header>
       <div className="banner">DEMO DATA — fictional households, not real patients. No Aadhaar.</div>
       <section className="panel">
@@ -69,6 +69,7 @@ export default function HistoryPage() {
           ))}
         </ul>
       </section>
+      <AshaNav current="history" />
     </main>
   )
 }

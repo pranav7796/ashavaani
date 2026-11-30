@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { AshaNav } from "@/components/BottomNav"
 import { ModeSwitch } from "@/components/ModeSwitch"
 import { formatComplaints } from "@/lib/complaints"
 import { listEscalations, listPending, listToday, markSynced, patchEscalation, saveVisit } from "@/lib/db"
@@ -455,18 +456,11 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           <span id="net-status" className={online ? "net on" : "net off"}>{online ? "Online" : "Offline"}</span>
           {pending > 0 ? <span className="badge" id="pending-sync">{pending} pending</span> : null}
         </div>
+        <ModeSwitch current="asha" />
         <p id="greeting">{copy.greeting}</p>
-        <p>
-          <a href="/history">{copy.history}</a>
-          {" · "}
-          <a href="/settings">{copy.settings}</a>
-          {" · "}
-          <a href="/supervisor">Supervisor</a>
-        </p>
       </header>
 
       <div className="banner">DEMO DATA — fictional households, not real patients. No Aadhaar. {DEMO_VILLAGE}</div>
-      <ModeSwitch current="asha" />
       <div className="row" id="language-switch">
         <button type="button" id="lang-hi" className={uiLang === "hi" ? "lang on" : "lang"} onClick={() => chooseLang("hi")}>हिंदी</button>
         <button type="button" id="lang-kn" className={uiLang === "kn" ? "lang on" : "lang"} onClick={() => chooseLang("kn")}>ಕನ್ನಡ</button>
@@ -574,7 +568,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           ))}
         </select>
         <div className="row">
-          <button type="button" id="mic" className={listening ? "mic live" : "mic"} aria-pressed={listening} onClick={() => void onMic()} disabled={busy || !online || noMic}>
+          <button type="button" id="mic" data-state={listening ? "listening" : busy ? "processing" : "idle"} className="mic" aria-pressed={listening} onClick={() => void onMic()} disabled={busy || !online || noMic}>
             {listening ? copy.stop : copy.mic}
           </button>
         </div>
@@ -617,7 +611,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       </section>
 
       {card && fields ? (
-        <section className="panel" aria-live="polite">
+        <section className="panel visit-card" aria-live="polite">
           <h2>Visit card</h2>
           {card.high_risk.flag ? <div className="risk-flag" id="fired-rules">{card.high_risk.message}. {card.high_risk.reasons.join(", ")}</div> : <div className="calm">No danger sign on the checklist.</div>}
           <p>{card.household_name} · {card.visit_type} · {card.language}</p>
@@ -680,6 +674,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
           ))}
         </ul>
       </section>
+      <AshaNav current="home" />
     </main>
   )
 }
