@@ -106,6 +106,11 @@ export async function extractWithLlm(input: {
 }): Promise<VisitCard> {
   const target = endpoint()
   if (!target) throw new Error("LLM_API_KEY not set")
+  // Anthropic's OpenAI-compatible endpoint rejects temperature on current Claude
+  // models and only accepts json_schema for response_format, so send neither.
+  // The system prompt asks for JSON and the parser below strips code fences.
+  const anthropic = new URL(target.url).hostname.endsWith("anthropic.com")
+  const tuning = anthropic ? {} : { temperature: 0, response_format: { type: "json_object" } }
   const response = await fetch(target.url, {
     method: "POST",
     signal: AbortSignal.timeout(20000),
@@ -115,8 +120,7 @@ export async function extractWithLlm(input: {
     },
     body: JSON.stringify({
       model: target.model,
-      temperature: 0,
-      response_format: { type: "json_object" },
+      ...tuning,
       messages: [
         { role: "system", content: SYSTEM },
         {
