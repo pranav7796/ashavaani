@@ -1,18 +1,21 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { AshaNav } from "@/components/BottomNav"
+import { AshaNav, PatientNav } from "@/components/BottomNav"
 import { ModeSwitch } from "@/components/ModeSwitch"
 import { applyLargeText } from "@/lib/display"
-import { clearEscalations, clearLocalVisits, clearSavedCards } from "@/lib/db"
+import { clearLocalVisits } from "@/lib/db"
 import { loadUiLang, saveUiLang, STRINGS, type UiLang } from "@/lib/i18n"
+import { loadMode, type AppMode } from "@/lib/mode"
 
 export default function SettingsPage() {
   const [uiLang, setUiLang] = useState<UiLang>("hi")
   const [note, setNote] = useState("")
   const [large, setLarge] = useState(false)
   const [slow, setSlow] = useState(false)
+  const [mode, setMode] = useState<AppMode>("asha")
   useEffect(() => {
+    setMode(loadMode() ?? "asha")
     setUiLang(loadUiLang())
     setLarge(window.localStorage.getItem("ashavaani-large") === "1")
     setSlow(window.localStorage.getItem("ashavaani-speed") === "slow")
@@ -28,8 +31,9 @@ export default function SettingsPage() {
   async function resetDemo() {
     try {
       await clearLocalVisits()
-      await clearEscalations()
-      await clearSavedCards()
+      for (const key of Object.keys(window.localStorage)) {
+        if (key === "ashavaani-patient-queue" || key.startsWith("ashavaani-meds-")) window.localStorage.removeItem(key)
+      }
       if (navigator.onLine) {
         await fetch("/api/demo/reset", { method: "POST" })
         await new Promise((resolve) => window.setTimeout(resolve, 400))
@@ -46,7 +50,7 @@ export default function SettingsPage() {
       <header className="top">
         <h1>{copy.settings}</h1>
       </header>
-      <ModeSwitch current="asha" />
+      <ModeSwitch current={mode} />
       <div className="row" id="language-switch">
         <button type="button" id="lang-hi" className={uiLang === "hi" ? "lang on" : "lang"} onClick={() => chooseLang("hi")}>हिंदी</button>
         <button type="button" id="lang-kn" className={uiLang === "kn" ? "lang on" : "lang"} onClick={() => chooseLang("kn")}>ಕನ್ನಡ</button>
@@ -86,7 +90,7 @@ export default function SettingsPage() {
         {note ? <p className="saved" id="saved-note">{note}</p> : null}
       </section>
       <p className="notice" id="disclaimer">{copy.disclaimer}</p>
-      <AshaNav current="settings" />
+      {mode === "patient" ? <PatientNav /> : <AshaNav current="settings" />}
     </main>
   )
 }

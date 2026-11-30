@@ -4,10 +4,8 @@ import { useEffect, useRef, useState } from "react"
 import { AshaNav } from "@/components/BottomNav"
 import { ModeSwitch } from "@/components/ModeSwitch"
 import { formatComplaints } from "@/lib/complaints"
-import { listEscalations, listPending, listToday, markSynced, patchEscalation, saveVisit } from "@/lib/db"
+import { listPending, listToday, markSynced, saveVisit } from "@/lib/db"
 import { applyLargeText } from "@/lib/display"
-import type { Escalation } from "@/lib/escalation"
-import { syncEscalations } from "@/lib/sync-escalations"
 import { extractWithRules } from "@/lib/extract/rules"
 import { fhirBundle } from "@/lib/fhir"
 import { dueHouseholds, dueNames } from "@/lib/due"
@@ -15,6 +13,8 @@ import { parseNewHousehold, type HouseholdDraft } from "@/lib/household-draft"
 import { DEMO_VILLAGE, DEMO_WORKER, HOUSEHOLDS, householdById, householdLabel } from "@/lib/households"
 import { loadUiLang, saveUiLang, STRINGS, type UiLang } from "@/lib/i18n"
 import { parseIntent } from "@/lib/intent"
+import { loadMode } from "@/lib/mode"
+import type { PatientQuery } from "@/lib/triage/types"
 import { makeCard } from "@/lib/card"
 import { CHECKLIST_SOURCE, DANGER_SIGNS, REFER_TO_PHC } from "@/lib/risk"
 import { shareText } from "@/lib/share"
@@ -55,7 +55,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const [error, setError] = useState("")
   const [savedNote, setSavedNote] = useState("")
   const [pending, setPending] = useState(0)
-  const [escalations, setEscalations] = useState<Escalation[]>([])
+  const [inbox, setInbox] = useState<{ now: number; this_week: number; urgent: PatientQuery[] } | null>(null)
   const [online, setOnline] = useState(true)
   const [syncedToast, setSyncedToast] = useState(false)
   const stopRef = useRef<(() => void) | null>(null)
@@ -63,6 +63,10 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const revision = useRef(0)
   const correctionsRef = useRef<Correction[]>([])
   const pauseSync = useRef(false)
+
+  useEffect(() => {
+    if (loadMode() === "patient") window.location.replace("/patient")
+  }, [])
 
   useEffect(() => {
     const stored = loadUiLang()
@@ -94,8 +98,6 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       if (!navigator.onLine) {
         const waiting = await listPending().catch(() => [])
         if (!stop && revision.current === seen) setPending(waiting.length)
-        const rows = await listEscalations().catch(() => [])
-        if (!stop) setEscalations(rows)
         return
       }
       syncing = true
@@ -129,12 +131,11 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       }
       if (stop) return
       try {
-        await syncEscalations()
+        const response = await fetch("/api/asha/queries", { signal: AbortSignal.timeout(5000) })
+        if (response.ok && !stop) setInbox((await response.json()) as { now: number; this_week: number; urgent: PatientQuery[] })
       } catch {
-        /* escalation sync must not change the visit badge */
+        /* the inbox panel waits for the next sync */
       }
-      const rows = await listEscalations().catch(() => [])
-      if (!stop) setEscalations(rows)
     }
     void syncNow()
     const onOnline = () => {
@@ -385,20 +386,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const dueRows = ordered.filter((row) => row.kind === "today" || row.kind === "overdue")
   const household = allHouseholds.find((item) => item.id === householdId) ?? ordered[0]?.household ?? HOUSEHOLDS[0]
   const fields: VisitFields | null = card?.fields ?? null
-  const unseenEscalations = escalations.filter((item) => item.status !== "seen")
-
-  async function markSeen(id: string) {
-    await patchEscalation(id, { status: "seen", synced: false })
-    setEscalations(await listEscalations())
-    try {
-      await syncEscalations()
-      setEscalations(await listEscalations())
-    } catch {
-      /* stays queued until the next sync */
-    }
-  }
-
-  function startFromEscalation(id: string) {
+  function startFromInbox(id: string) {
     setHouseholdId(id)
     setCard(null)
     setUtterances([])
@@ -520,31 +508,29 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
 
       <section className="panel" id="escalation-queue">
         <h2>
-          Patient requests & escalations{" "}
-          {unseenEscalations.length > 0 ? <span className="badge" id="escalation-badge">{unseenEscalations.length}</span> : null}
+          Patient inbox{" "}
+          {inbox && inbox.now > 0 ? <span className="badge" id="escalation-badge">{inbox.now} now</span> : null}
         </h2>
-        {unseenEscalations.length > 0 ? (
+        {inbox && inbox.now > 0 ? (
           <p className="error" id="asha-notify">
-            {unseenEscalations.length} patient escalation{unseenEscalations.length === 1 ? "" : "s"}
+            {inbox.now === 1 ? "1 patient needs" : `${inbox.now} patients need`} you now
           </p>
         ) : null}
-        {escalations.length === 0 ? <p className="fine">No patient escalations.</p> : null}
+        {!inbox ? <p className="fine">Patient questions show here when online.</p> : null}
+        {inbox && inbox.now === 0 ? <p className="fine">Nobody needs you urgently.{inbox.this_week > 0 ? ` ${inbox.this_week} asked for a visit this week.` : ""}</p> : null}
         <ul className="visits">
-          {escalations.map((item) => (
+          {(inbox?.urgent ?? []).map((item) => (
             <li key={item.id}>
               <strong>{item.household_name}</strong>
-              <span className="tag">{item.kind === "red_flag" ? "Red flag" : "Unclear"}</span>
-              <span className="meta"> {item.status}</span>
-              <div className="meta">{item.transcript}</div>
+              <span className={`tag level-${item.triage.level}`}>{item.triage.level === "emergency" ? "Emergency" : "Urgent"}</span>
+              <div className="meta">{item.text}</div>
               <div className="row">
-                {item.status !== "seen" ? (
-                  <button type="button" className="ghost" onClick={() => void markSeen(item.id)}>Mark seen</button>
-                ) : null}
-                <button type="button" className="ghost" onClick={() => startFromEscalation(item.household_id)}>Start visit</button>
+                <button type="button" className="ghost" onClick={() => startFromInbox(item.household_id)}>Start visit</button>
               </div>
             </li>
           ))}
         </ul>
+        <p className="fine"><a href="/inbox" id="inbox-link">Open the inbox{inbox && inbox.this_week > 0 ? ` (${inbox.this_week} visit${inbox.this_week === 1 ? "" : "s"} this week)` : ""}</a></p>
       </section>
 
       <section className="panel">

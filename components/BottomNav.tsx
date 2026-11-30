@@ -1,5 +1,6 @@
 const ASHA = [
   ["home", "/", "Home"],
+  ["inbox", "/inbox", "Inbox"],
   ["history", "/history", "History"],
   ["supervisor", "/supervisor", "Supervisor"],
   ["settings", "/settings", "Settings"],
@@ -18,9 +19,10 @@ export function AshaNav({ current }: { current: (typeof ASHA)[number][0] }) {
 export function PatientNav() {
   return (
     <nav className="bottom-nav" id="patient-nav" aria-label="Patient">
-      <a href="#patient-dashboard">Home</a>
-      <a href="#saved-cards">Cards</a>
-      <a href="#patient-escalations">Status</a>
+      <a href="/patient#patient-dashboard">Ask</a>
+      <a href="/patient#today">Today</a>
+      <a href="/patient#my-questions">Status</a>
+      <a href="/settings">Settings</a>
     </nav>
   )
 }

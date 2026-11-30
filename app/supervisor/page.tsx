@@ -1,5 +1,5 @@
 import { AshaNav } from "@/components/BottomNav"
-import { lastSyncAt, listEscalations, listSyncedToday } from "@/lib/server/store"
+import { lastSyncAt, listQueries, listSyncedToday } from "@/lib/server/store"
 import { DEMO_VILLAGE } from "@/lib/households"
 import { REFER_TO_PHC } from "@/lib/risk"
 
@@ -25,7 +25,7 @@ export default async function SupervisorPage({
   const flaggedCount = all.filter((visit) => visit.high_risk).length
   const start = new Date()
   start.setHours(0, 0, 0, 0)
-  const escalations = listEscalations().filter((row) => row.created_at >= start.toISOString())
+  const escalations = listQueries({ since: start.toISOString() }).filter((row) => row.triage.level !== "self_care")
   const params = new URLSearchParams()
   if (flaggedOnly) params.set("flagged", "1")
   if (type) params.set("type", type)
@@ -84,9 +84,9 @@ export default async function SupervisorPage({
           {escalations.map((row) => (
             <li key={row.id}>
               <strong>{row.household_name}</strong>
-              <span className="tag">{row.kind === "red_flag" ? "Red flag" : "Unclear"}</span>
-              <div className="meta">{row.status} · {row.transcript}</div>
-              {row.reasons.length > 0 ? <div className="meta">{row.reasons.join(", ")}</div> : null}
+              <span className={`tag level-${row.triage.level}`}>{row.triage.level}</span>
+              <div className="meta">{row.status} · {row.text}</div>
+              {row.triage.reasons.length > 0 ? <div className="meta">{row.triage.reasons.join(", ")}</div> : null}
             </li>
           ))}
         </ul>

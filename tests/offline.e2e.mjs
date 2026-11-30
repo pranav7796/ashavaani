@@ -3,7 +3,7 @@ import fs from "node:fs"
 
 const base = process.env.E2E_BASE || "http://127.0.0.1:3010"
 const chrome = process.env.CHROME_PATH || "/usr/local/bin/google-chrome"
-const shots = "/opt/cursor/artifacts"
+const shots = process.env.E2E_SHOTS || "/opt/cursor/artifacts"
 fs.mkdirSync(shots, { recursive: true })
 
 const browser = await chromium.launch({ executablePath: chrome, headless: true })
@@ -13,7 +13,7 @@ await warm.goto(base + "/", { waitUntil: "domcontentloaded" })
 await warm.waitForFunction(async () => {
   const ready = await navigator.serviceWorker?.ready
   if (!ready?.active) return false
-  const cache = await caches.open("ashavaani-v5")
+  const cache = await caches.open("ashavaani-v6")
   return Boolean(await cache.match("/"))
 })
 const localStt = await warm.evaluate(() => {
@@ -63,31 +63,33 @@ await page.screenshot({ path: `${shots}/patient-dashboard.png` })
 const symptom = "bahut tez sir dard aur dhundhla dikh raha hai, 7 mahine pregnant"
 await page.fill("#patient-transcript", symptom)
 await page.click("#patient-send")
-await page.waitForSelector("#escalation-notice")
-const notice = await page.locator("#escalation-notice").innerText()
+await page.waitForSelector("#answer.level-emergency")
+const notice = await page.locator("#reply").innerText()
 await page.waitForSelector("#patient-pending")
 const patientPending = (await page.locator("#patient-pending").innerText()).trim()
 await page.screenshot({ path: `${shots}/patient-escalation.png` })
 await context.setOffline(false)
 await page.evaluate(() => window.dispatchEvent(new Event("online")))
-await page.waitForSelector("#synced-toast", { timeout: 15000 })
+await page.waitForSelector("#synced-toast", { timeout: 20000 })
 const patientToast = await page.locator("#synced-toast").innerText()
-await page.goto(base + "/", { waitUntil: "domcontentloaded" })
+await page.click("#mode-asha")
 await page.waitForSelector("#escalation-queue")
-await page.waitForFunction((line) => document.getElementById("escalation-queue")?.textContent?.includes(line), symptom)
+await page.waitForFunction((line) => document.getElementById("escalation-queue")?.textContent?.includes(line), symptom, { timeout: 20000 })
 const queue = await page.locator("#escalation-queue").innerText()
 await page.locator("#escalation-queue").screenshot({ path: `${shots}/asha-queue.png` })
+await page.goto(base + "/inbox", { waitUntil: "domcontentloaded" })
+const inboxNow = await page.locator("#inbox-now").innerText()
 await page.goto(base + "/supervisor", { waitUntil: "domcontentloaded" })
 const supervisorEsc = await page.locator("#supervisor-escalations").innerText()
 await page.goto(base + "/patient", { waitUntil: "domcontentloaded" })
 await page.fill("#patient-transcript", "loha ki goli khane ka tarika")
 await page.click("#patient-send")
-await page.waitForSelector("#info-card")
-const cardText = await page.locator("#info-card-text").innerText()
-const cardDisclaimer = await page.locator("#info-card-disclaimer").innerText()
+await page.waitForSelector("#answer.level-self_care")
+const cardText = await page.locator("#reply").innerText()
+const cardSource = await page.locator("#answer-source").innerText()
 await page.screenshot({ path: `${shots}/patient-card.png` })
-console.log(JSON.stringify({ notice, patientPending, patientToast, queueHasSymptom: queue.includes(symptom), supervisorHasEscalation: supervisorEsc.includes(symptom), cardDisclaimer, cardText: cardText.slice(0, 80) }, null, 2))
-if (notice !== "Your ASHA has been notified. If severe, go to PHC / call 108 now" || patientPending !== "1 pending" || patientToast !== "Synced ✓" || !queue.includes(symptom) || !supervisorEsc.includes(symptom) || cardDisclaimer !== "Approved demo content - reviewed list, not medical advice") {
+console.log(JSON.stringify({ notice, patientPending, patientToast, queueHasSymptom: queue.includes(symptom), inboxHasSymptom: inboxNow.includes(symptom), supervisorHasEscalation: supervisorEsc.includes(symptom), cardSource, cardText: cardText.slice(0, 80) }, null, 2))
+if (!notice.includes("108") || patientPending !== "1 pending" || patientToast !== "Synced ✓" || !queue.includes(symptom) || !inboxNow.includes(symptom) || !supervisorEsc.includes(symptom) || !cardSource.includes("anemiamuktbharat.info") || !cardText.includes("IFA")) {
   process.exit(1)
 }
 await browser.close()

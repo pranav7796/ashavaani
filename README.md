@@ -1,6 +1,6 @@
 # AshaVaani
 
-Two demo modes on one phone. **ASHA** is the field register: speak a home visit in Hindi, Kannada, or mixed speech, fill a visit card, read it back, and save it. **Patient / family** is a thin demo on top of the same checklist. A full patient app = phase 2.
+Two demo modes on one phone. **ASHA** is the field register: speak a home visit in Hindi, Kannada, or mixed speech, fill a visit card, read it back, and save it. **Patient / family** lets a patient or family member ask in their language: AshaVaani answers routine questions and tells the ASHA only when she is needed.
 
 Hackathon demo for “India Runs on Voice” (healthcare access).
 
@@ -34,11 +34,7 @@ One tap switches Hindi, Kannada, and English. The choice is remembered. Read-bac
 
 ## Modes
 
-**ASHA** (home, `/`) is the register: due list, visit card, checklist, offline save, and sync. **Patient / family** (`/patient`) lets a demo household — Meena, Radha, Kamala, or Ramesh — speak or type. No login, no Aadhaar, no phone number. Switch with the chips on the first screen or in Settings. A full patient app = phase 2. This build is the demo slice only.
-
-Typed or spoken text in patient mode is checked only against the same danger-sign checklist. A match, or anything unclear, shows one fixed line: “Your ASHA has been notified. If severe, go to PHC / call 108 now.” Routine questions open a fixed card from `lib/info-cards.json` (version on the file). Cards are Hindi, Kannada, and English, cite NHM, MoHFW, WHO, or NTEP, and say “Approved demo content - reviewed list, not medical advice.” Patient mode does not call the LLM.
-
-Escalations sit on the phone and sync through `/api/sync`. The ASHA home queue lists them. **Mark seen** or **Start visit**. The supervisor page lists them too.
+**ASHA** (home, `/`) is the register: due list, visit card, checklist, offline save, and sync. **Patient / family** (`/patient`) lets a demo household speak or type a question. No login, no Aadhaar, no phone number. Switch with the chips at the top of the screen or in Settings. Details are under [Patient mode and the ASHA inbox](#patient-mode-and-the-asha-inbox).
 
 ## Features
 
@@ -51,6 +47,31 @@ Escalations sit on the phone and sync through `/api/sync`. The ASHA home queue l
 - History keeps the voice corrections made before confirm.
 - Large text and slow read-back in Settings. Typing works when the mic is unavailable.
 - Share a flagged visit, or download FHIR-like JSON. No Aadhaar and no phone numbers.
+
+## Patient mode and the ASHA inbox
+
+Two modes share one app. Switch with the **ASHA** and **Patient / family** chips at the top of the screen or in Settings. Opening the app at `/` goes to patient mode once a household was picked there.
+
+- **Patient / family** (`/patient`). The patient or a family member speaks or types a symptom or question in Hindi, Kannada, or English. AshaVaani triages it, answers routine questions, and tells the ASHA only when she is needed. The screen also has a **Call 108** button, today's medicines to tick off, the next check-up or vaccine date, and each question's status ("ASHA told", "ASHA has seen it").
+- **ASHA worker** (`/`). The home screen shows who needs her now, with **Start visit**. **Inbox** in the bottom bar opens the full list (`/inbox`), and the supervisor page lists today's escalations.
+
+Each message gets one of four levels:
+
+| Level | When | Patient is told | ASHA sees it |
+| --- | --- | --- | --- |
+| Emergency | A danger sign from the checklist, or breathing trouble, fainting, chest pain, severe stomach pain, leaking fluid, thoughts of self-harm | Go to the PHC now, call 108 (or Tele-MANAS 14416) | **Need you now** |
+| Urgent | Fever in pregnancy or after delivery, baby looks yellow, or the AI suspects danger | Get seen today | **Need you now** |
+| Visit | A symptom with no written answer, a request for the ASHA, or a message nobody understood | ASHA will visit this week | **Visit this week** |
+| Self-care | A routine question with a written answer (iron, calcium, food, early nausea, common discomforts, check-ups, breastfeeding, newborn care, mother's care, vaccines, TB medicine) | That answer | **Answered by AshaVaani**, where she can move it to a visit |
+
+How a level is decided (`lib/triage/`):
+
+1. **Rules first, on the phone.** `triageWithRules` reuses the visit parser and danger-sign checklist, so emergency advice shows even offline. Offline questions wait on the phone and go to the ASHA when the network returns.
+2. **Written answers only.** Every answer comes from `lib/triage/content.ts` and shows its source (NHM, MoHFW, WHO, NTEP). The file has a version (`CONTENT_VERSION`) so a reviewed version can be named. The LLM never writes advice.
+3. **Worry always reaches the ASHA.** "I am worried" or "chinta hai" makes it at least a visit, whatever else the message asks.
+4. **The LLM can only raise a level.** With `LLM_API_KEY` set, the server also asks the LLM to read the message. It can raise the level and add a reason for the ASHA. It can pick a topic only when the rules matched nothing, and only if it reports no symptoms and no danger. If the LLM fails, the rules result stands.
+
+**Before real patients use this:** the answers and rules in `lib/triage/` are a draft. A medical officer must review them, and a native speaker must review the Hindi and Kannada. There is no patient login: the demo picks a household from a list, and anyone can read any demo household's questions. A real deployment needs sign-in, consent under the DPDP Act, and a check of whether the triage counts as a medical device under CDSCO rules. The ASHA sees new cases when she opens the app (the badge refreshes every 15 seconds); there are no push notifications yet.
 
 ## What works with no keys
 

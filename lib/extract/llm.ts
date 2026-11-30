@@ -1,4 +1,5 @@
 import { makeCard } from "../card"
+import { chatJson, llmConfigured as sharedConfigured } from "../llm-client"
 import type { Household, SpeechLanguage, VisitCard, VisitFields, VisitType } from "../types"
 
 const VISIT_TYPES = new Set<VisitType>(["anc", "pnc", "immunisation", "tb_followup", "child", "home"])
@@ -31,16 +32,8 @@ Rules:
 - readback is one short Hinglish paragraph the worker hears, and it must end with "Sahi hai?".
 - Do not give medical advice, doses, or treatment.`
 
-function endpoint(): { url: string; model: string; key: string } | null {
-  const key = process.env.LLM_API_KEY?.trim()
-  if (!key) return null
-  const base = (process.env.LLM_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/$/, "")
-  const model = process.env.LLM_MODEL?.trim() || "gpt-4o-mini"
-  return { url: `${base}/chat/completions`, model, key }
-}
-
 export function llmConfigured(): boolean {
-  return endpoint() != null
+  return sharedConfigured()
 }
 
 function asNumber(value: unknown): number | null {
@@ -104,46 +97,19 @@ export async function extractWithLlm(input: {
   household: Household
   previous?: VisitCard | null
 }): Promise<VisitCard> {
-  const target = endpoint()
-  if (!target) throw new Error("LLM_API_KEY not set")
-  // Anthropic's OpenAI-compatible endpoint rejects temperature on current Claude
-  // models and only accepts json_schema for response_format, so send neither.
-  // The system prompt asks for JSON and the parser below strips code fences.
-  const anthropic = new URL(target.url).hostname.endsWith("anthropic.com")
-  const tuning = anthropic ? {} : { temperature: 0, response_format: { type: "json_object" } }
-  const response = await fetch(target.url, {
-    method: "POST",
-    signal: AbortSignal.timeout(20000),
-    headers: {
-      Authorization: `Bearer ${target.key}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: target.model,
-      ...tuning,
-      messages: [
-        { role: "system", content: SYSTEM },
-        {
-          role: "user",
-          content: JSON.stringify({
-            transcript: input.transcript,
-            household: {
-              name: input.household.name,
-              pregnant: input.household.pregnant,
-              pregnancy_week: input.household.pregnancy_week,
-              status: input.household.status,
-            },
-            previous: input.previous ?? null,
-          }),
-        },
-      ],
+  const parsed = (await chatJson(
+    SYSTEM,
+    JSON.stringify({
+      transcript: input.transcript,
+      household: {
+        name: input.household.name,
+        pregnant: input.household.pregnant,
+        pregnancy_week: input.household.pregnancy_week,
+        status: input.household.status,
+      },
+      previous: input.previous ?? null,
     }),
-  })
-  if (!response.ok) throw new Error(`LLM HTTP ${response.status}`)
-  const payload = (await response.json()) as { choices?: { message?: { content?: string } }[] }
-  const content = payload.choices?.[0]?.message?.content
-  if (!content) throw new Error("LLM returned an empty message")
-  const parsed = JSON.parse(content.replace(/^```json\s*/i, "").replace(/^```\s*/, "").replace(/\s*```$/, "")) as {
+  )) as {
     visit_type?: unknown
     language?: unknown
     fields?: unknown

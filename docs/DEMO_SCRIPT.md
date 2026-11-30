@@ -19,14 +19,14 @@ The visit sentence is English, so the read-back on the black panel ends **Is thi
 | 1:02–1:12 | Airplane mode switches **off**, on camera. | Turn airplane mode off. Do not tap sync. | — | Signal back. |
 | 1:12–1:22 | Header **Online**. Toast **Synced ✓**. Badge gone. | None. Wait. | — | It syncs itself. |
 | 1:22–1:30 | Supervisor. The visit with **Refer to PHC today**. | Tap **Supervisor** in the bottom bar. | — | The supervisor sees the flag. |
-| 1:30–1:36 | Home. **Aaj ke visit**. Bottom bar: Home, History, Supervisor, Settings. | Tap **Home**. | aaj kiske ghar jaana hai | Who is due today. |
+| 1:30–1:36 | Home. **Aaj ke visit**. Bottom bar: Home, Inbox, History, Supervisor, Settings. | Tap **Home**. | aaj kiske ghar jaana hai | Who is due today. |
 | 1:36–1:46 | Meena card, then weight **56**. | Two lines. | BP 140 by 90, weight 58 kilo. Then: weight 56 hai | One correction. The rest stays. |
 | 1:46–1:52 | Read-back ends **Sari ide?** | Tap **ಕನ್ನಡ** if you want the chip, then speak. | BP 150 by 100, weight 62 kilo, iron tablet kottide | Same loop in Kannada. |
 | 1:52–1:58 | **Patient / family**. Pick **Meena Devi**. DEMO, no login. | Tap **Patient / family**, then Meena. | — | Same phone. Meena's family. |
-| 1:58–2:08 | Text box fills, then the red notice. | Gboard mic or the app mic. | bahut tez sir dard aur dhundhla dikh raha hai, 7 mahine pregnant | Severe headache, blurred vision, seven months. |
-| 2:08–2:14 | **Your ASHA has been notified. If severe, go to PHC / call 108 now.** Checklist flag: tez sir dard aur dhundhla dikhai. | None. Hold. | — | Not a diagnosis. PHC or 108 if it is severe. |
-| 2:14–2:22 | Black card: **आईएफए गोली खाने के साथ**. Line: Approved demo content - reviewed list, not medical advice. | Speak the next line in the same box, then **Send**. | loha ki goli khane ka tarika | A routine question opens one approved card. |
-| 2:22–2:28 | ASHA home. **Patient requests & escalations** shows Meena, Red flag, and the headache line. | Tap **ASHA**. | — | The queue shows the report. |
+| 1:58–2:08 | Text box fills, then the red **Danger: go now** answer. | Gboard mic or the app mic. | bahut tez sir dard aur dhundhla dikh raha hai, 7 mahine pregnant | Severe headache, blurred vision, seven months. |
+| 2:08–2:14 | **Yeh khatre ka lakshan ho sakta hai. Abhi PHC ya hospital jaayein. Ambulance ke liye 108 call karein.** Big red **Call 108** button. | None. Hold. | — | Not a diagnosis. PHC or 108 now. |
+| 2:14–2:22 | Green **Advice**: the iron (IFA) answer, with its source line. Status: **Answered by AshaVaani**. | Speak the next line in the same box, then **Send**. | loha ki goli khane ka tarika | A routine question gets a written answer. The ASHA is not called. |
+| 2:22–2:28 | ASHA home. **Patient inbox** shows Meena, **Emergency**, and the headache line. | Tap **ASHA**. | — | Only the danger sign reached the ASHA. |
 | 2:28–2:34 | Home. DEMO DATA banner. | None. | — | Speak it once. Sync when the signal comes back. |
 
 ## Exact lines
@@ -42,7 +42,7 @@ Say these, in order. Do not paraphrase the patient lines.
 7. `bahut tez sir dard aur dhundhla dikh raha hai, 7 mahine pregnant`
 8. `loha ki goli khane ka tarika`
 
-Line 7 is the escalation. Line 8 is the routine question. It opens the IFA card. It does not escalate.
+Line 7 is the escalation. Line 8 is the routine question. It gets the iron answer. It does not escalate.
 
 ## Before you record
 
@@ -61,7 +61,7 @@ Title: `AshaVaani — a visit with no signal`
 Description:
 
 ```text
-AshaVaani logs an ASHA home visit with airplane mode on. The phone extracts BP 150/100, six months of pregnancy, and swelling, shows the checklist flag, and saves. One visit stays pending. When airplane mode goes off, it syncs with no extra tap, and the supervisor sees the flag. A short patient beat then reports severe headache with blurred vision, shows the escalation, opens one approved card, and lands in the ASHA queue.
+AshaVaani logs an ASHA home visit with airplane mode on. The phone extracts BP 150/100, six months of pregnancy, and swelling, shows the checklist flag, and saves. One visit stays pending. When airplane mode goes off, it syncs with no extra tap, and the supervisor sees the flag. A short patient beat then reports severe headache with blurred vision, which shows the emergency answer and reaches the ASHA inbox, and asks a routine iron question, which AshaVaani answers on its own.
 
 DEMO DATA only. No real patients. No Aadhaar. The checklist is not treatment advice.
 
