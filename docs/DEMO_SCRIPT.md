@@ -1,10 +1,10 @@
 # AshaVaani demo script
 
-One take, on the phone. Target **2:34**. Cut anything that slips so the upload stays **3:00 or under**. The offline ASHA visit is the centrepiece (through 1:52). The patient beat is **1:52–2:28**, about 35 seconds.
+One take, on the phone. Target **2:48**. Cut anything that slips so the upload stays **3:00 or under**. Airplane mode stays on for the visit. That visit is the centrepiece, through **1:40**. The patient beat and the inbox are **1:40–2:42**.
 
-Voiceover is English. The visit line is spoken with the **Gboard mic** (offline) or the app mic if it still returns text. If the app mic shows `Offline: type the visit or use on-device dictation`, tap the keyboard mic instead. Do not claim the browser’s cloud speech works offline.
+Voiceover is English. Speak the visit with the **Gboard mic** (offline) or the round app mic if it still returns text. If the mic shows `Offline: type the visit or use on-device dictation`, tap **Type karein**. Do not claim the browser’s cloud speech works offline.
 
-The visit sentence is English, so the read-back on the black panel ends **Is this correct?** and names the pregnancy BP rule and swelling. You still confirm by saying **Sahi hai**.
+Line 1 is Hinglish. The black read-back ends **Sahi hai?** and names BP 150/100 and face or hand swelling. The complaint on the card is the English checklist name, even though you said “pair mein sujan”.
 
 ## Take
 
@@ -12,44 +12,39 @@ The visit sentence is English, so the read-back on the black panel ends **Is thi
 | --- | --- | --- | --- | --- |
 | 0:00–0:06 | Paper register, or the phone lock screen. No app yet. | None. | — | She still copies the register into forms at night. |
 | 0:06–0:14 | Quick settings. Airplane mode switches **on**, on camera. | Pull down the shade. Turn airplane mode on. | — | Signal off. |
-| 0:14–0:22 | AshaVaani opens on **Namaste, didi**. Header says **Offline**. | Open the icon. | — | The register still opens. |
-| 0:22–0:40 | Keyboard mic, or the app mic, then the text box fills. | Tap the app mic. If it errors, tap the text box and the Gboard mic. | BP 150 by 100, 6 months pregnant, swelling | Six months pregnant. BP 150 by 100. Swelling. |
-| 0:40–0:52 | Card. BP **150 / 100**. Swelling. Red **Refer to PHC today**. Black read-back. | Wait. | — | The checklist says refer today. |
-| 0:52–1:02 | Saved. Badge **1 pending**. | Say it, or tap **Save karo**. | Sahi hai | Saved on the phone. One visit waiting. |
-| 1:02–1:12 | Airplane mode switches **off**, on camera. | Turn airplane mode off. Do not tap sync. | — | Signal back. |
-| 1:12–1:22 | Header **Online**. Toast **Synced ✓**. Badge gone. | None. Wait. | — | It syncs itself. |
-| 1:22–1:30 | Supervisor. The visit with **Refer to PHC today**. | Tap **Supervisor** in the bottom bar. | — | The supervisor sees the flag. |
-| 1:30–1:36 | Home. **Aaj ke visit**. Bottom bar: Home, Inbox, History, Supervisor, Settings. | Tap **Home**. | aaj kiske ghar jaana hai | Who is due today. |
-| 1:36–1:46 | Meena card, then weight **56**. | Two lines. | BP 140 by 90, weight 58 kilo. Then: weight 56 hai | One correction. The rest stays. |
-| 1:46–1:52 | Read-back ends **Sari ide?** | Tap **ಕನ್ನಡ** if you want the chip, then speak. | BP 150 by 100, weight 62 kilo, iron tablet kottide | Same loop in Kannada. |
-| 1:52–1:58 | **Patient / family**. Pick **Meena Devi**. DEMO, no login. | Scroll to the bottom, tap **Patient / family**, then Meena. | — | Same phone. Meena's family. |
-| 1:58–2:08 | Text box fills, then the red **Danger: go now** answer. | Gboard mic or the app mic. | bahut tez sir dard aur dhundhla dikh raha hai, 7 mahine pregnant | Severe headache, blurred vision, seven months. |
-| 2:08–2:14 | **Yeh khatre ka lakshan ho sakta hai. Abhi PHC ya hospital jaayein. Ambulance ke liye 108 call karein.** Big red **Call 108** button. | None. Hold. | — | Not a diagnosis. PHC or 108 now. |
-| 2:14–2:22 | Green **Advice**: the iron (IFA) answer, with its source line. Status: **Answered by AshaVaani**. | Speak the next line in the same box, then **Send**. | loha ki goli khane ka tarika | A routine question gets a written answer. The ASHA is not called. |
-| 2:22–2:28 | ASHA home. The red **Need you now** box shows Meena and the headache line. | Scroll to the bottom, tap **ASHA**. | — | Only the danger sign reached the ASHA. |
-| 2:28–2:34 | Home. DEMO DATA banner. | None. | — | Speak it once. Sync when the signal comes back. |
+| 0:14–0:24 | **Namaste, didi**. Pill **Offline**. Round mic. Hint **Bolne ke liye dabayein**. | Open the AshaVaani icon. | — | The register still opens. |
+| 0:24–0:46 | **Type karein** is open. The text box fills. | Tap **Type karein** if the box is closed. Use the Gboard mic, or the round mic if it returns text. | BP 150 by 100, 6 mahine pregnant, pair mein sujan | Six months pregnant. BP 150 by 100. Swelling in the feet. |
+| 0:46–1:00 | Red **Refer to PHC today**. Both rules: pregnant and BP 140/90 or higher, swelling of face or hands. Black read-back ends **Sahi hai?** | Wait. | — | The checklist says refer today. She can read it with no speaker. |
+| 1:00–1:10 | **Daura save ho gaya. Network nahi hai, pending sync.** Badge **1 pending**. | Say it, or tap **Save karo**. | Sahi hai | Sahi hai. Saved on the phone. One visit waiting. |
+| 1:10–1:18 | Airplane mode switches **off**, on camera. | Turn airplane mode off. Do not tap sync. | — | Signal back. |
+| 1:18–1:28 | Pill **Online**. Toast **Synced ✓**. Badge gone. | None. Wait. | — | It syncs itself. |
+| 1:28–1:36 | Supervisor. The visit with **Refer to PHC today**. | Tap **Supervisor** in the bottom bar. | — | The supervisor sees the flag. |
+| 1:36–1:46 | Home. Heading **Aaj kahan jaana hai**. Bottom bar: **Home**, **Inbox**, **History**, **Supervisor**, **Settings**. | Tap **Home**. | aaj kiske ghar jaana hai | Who is due today. It reads the names. |
+| 1:46–1:54 | **Patient / family**. **Aap kaun hain?** Pick **Meena Devi**. | Scroll to **Patient / family**, then Meena. | — | Same phone. Meena’s family. No login. |
+| 1:54–2:08 | **Namaste, Meena**. **Likh kar poochhein**. Then the red answer. | Tap **Likh kar poochhein** if the box is closed. | bahut tez sir dard aur dhundhla dikh raha hai, 7 mahine pregnant | Severe headache, blurred vision, seven months. |
+| 2:08–2:18 | Tag **Khatra: abhi jaayein**. **Yeh khatre ka lakshan ho sakta hai. Abhi PHC ya hospital jaayein. Ambulance ke liye 108 call karein.** Button **108 call karein**. | None. Hold. | — | Not a diagnosis. PHC or 108 now. |
+| 2:18–2:30 | Tag **Salah**. The iron (IFA) answer. Status **AshaVaani ne jawab diya**. Source line, then **Draft content for review, not medical advice**. | Same box, then **Bhejo**. | loha ki goli khane ka tarika | A routine question gets a written answer. The ASHA is not called for this one. |
+| 2:30–2:42 | **ASHA**. Home shows **Need you now** with Meena’s headache line. **Inbox**: **Patient inbox**, **Need you now**. | Tap **ASHA**, then **Inbox**. | — | Only the danger sign reached her. |
+| 2:42–2:48 | Home. **DEMO** strip. | Tap **Home**. | — | Speak it once. Sync when the signal comes back. |
 
 ## Exact lines
 
-Say these, in order. Do not paraphrase the patient lines.
+Say these, in order. Do not paraphrase lines 1, 5, or 6.
 
-1. `BP 150 by 100, 6 months pregnant, swelling`
+1. `BP 150 by 100, 6 mahine pregnant, pair mein sujan`
 2. `Sahi hai`
 3. `aaj kiske ghar jaana hai`
-4. `BP 140 by 90, weight 58 kilo`
-5. `weight 56 hai`
-6. `BP 150 by 100, weight 62 kilo, iron tablet kottide`
-7. `bahut tez sir dard aur dhundhla dikh raha hai, 7 mahine pregnant`
-8. `loha ki goli khane ka tarika`
+4. `bahut tez sir dard aur dhundhla dikh raha hai, 7 mahine pregnant`
+5. `loha ki goli khane ka tarika`
 
-Line 7 is the escalation. Line 8 is the routine question. It gets the iron answer. It does not escalate.
+Line 1 is the visit. The read-back ends **Sahi hai?** Line 2 saves it. Line 4 is the escalation. Line 5 is the iron card. It does not escalate.
 
 ## Before you record
 
 1. Gboard: download the **Hindi** and **Kannada** offline voice packs. Settings → System → Languages, or the keyboard’s voice-typing download. The browser’s cloud recognizer does not work in airplane mode. The keyboard mic does, after the pack is on the phone.
 2. Phone TTS: install a Hindi voice and a Kannada voice (Settings → Accessibility or Text-to-speech output → Install voice data). If a voice is missing, the black read-back panel is what you show.
 3. On Wi‑Fi, open AshaVaani **once** from the installed icon and leave it until the page is fully loaded. Open **Patient / family** once too. That fills the cache, including `/patient`. Only then can a cold open work in airplane mode.
-4. **Settings → Reset demo data** so Today’s visits is empty and the supervisor says no synced visits today.
+4. **Settings → Reset demo data** so today’s visits are empty and the supervisor says no synced visits today.
 5. Screen record at 1080p with the mic on. `adb reverse tcp:3000 tcp:3000` while you are still online. Airplane mode can drop that USB link. If **Synced ✓** never appears, turn airplane mode off, run `adb reverse` again, and wait. Do not tap a sync button.
 
 ## Upload
@@ -61,7 +56,7 @@ Title: `AshaVaani — a visit with no signal`
 Description:
 
 ```text
-AshaVaani logs an ASHA home visit with airplane mode on. The phone extracts BP 150/100, six months of pregnancy, and swelling, shows the checklist flag, and saves. One visit stays pending. When airplane mode goes off, it syncs with no extra tap, and the supervisor sees the flag. A short patient beat then reports severe headache with blurred vision, which shows the emergency answer and reaches the ASHA inbox, and asks a routine iron question, which AshaVaani answers on its own.
+AshaVaani logs an ASHA home visit with airplane mode on. The phone extracts BP 150/100, six months of pregnancy, and swelling, reads it back, and saves. One visit stays pending. When airplane mode goes off, it syncs with no extra tap, and the supervisor sees the flag. A family member then reports a danger sign, which reaches the ASHA inbox, and asks a routine iron question, which AshaVaani answers from a fixed card.
 
 DEMO DATA only. No real patients. No Aadhaar. The checklist is not treatment advice.
 
