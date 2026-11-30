@@ -12,7 +12,7 @@ The visit sentence is English, so the read-back on the black panel ends **Is thi
 | --- | --- | --- | --- | --- |
 | 0:00–0:06 | Paper register, or the phone lock screen. No app yet. | None. | — | She still copies the register into forms at night. |
 | 0:06–0:14 | Quick settings. Airplane mode switches **on**, on camera. | Pull down the shade. Turn airplane mode on. | — | Signal off. |
-| 0:14–0:22 | AshaVaani opens. Header says **Offline**. Mode chip **ASHA** is on. | Open the icon. | — | The register still opens. |
+| 0:14–0:22 | AshaVaani opens on **Namaste, didi**. Header says **Offline**. | Open the icon. | — | The register still opens. |
 | 0:22–0:40 | Keyboard mic, or the app mic, then the text box fills. | Tap the app mic. If it errors, tap the text box and the Gboard mic. | BP 150 by 100, 6 months pregnant, swelling | Six months pregnant. BP 150 by 100. Swelling. |
 | 0:40–0:52 | Card. BP **150 / 100**. Swelling. Red **Refer to PHC today**. Black read-back. | Wait. | — | The checklist says refer today. |
 | 0:52–1:02 | Saved. Badge **1 pending**. | Say it, or tap **Save karo**. | Sahi hai | Saved on the phone. One visit waiting. |
@@ -22,11 +22,11 @@ The visit sentence is English, so the read-back on the black panel ends **Is thi
 | 1:30–1:36 | Home. **Aaj ke visit**. Bottom bar: Home, Inbox, History, Supervisor, Settings. | Tap **Home**. | aaj kiske ghar jaana hai | Who is due today. |
 | 1:36–1:46 | Meena card, then weight **56**. | Two lines. | BP 140 by 90, weight 58 kilo. Then: weight 56 hai | One correction. The rest stays. |
 | 1:46–1:52 | Read-back ends **Sari ide?** | Tap **ಕನ್ನಡ** if you want the chip, then speak. | BP 150 by 100, weight 62 kilo, iron tablet kottide | Same loop in Kannada. |
-| 1:52–1:58 | **Patient / family**. Pick **Meena Devi**. DEMO, no login. | Tap **Patient / family**, then Meena. | — | Same phone. Meena's family. |
+| 1:52–1:58 | **Patient / family**. Pick **Meena Devi**. DEMO, no login. | Scroll to the bottom, tap **Patient / family**, then Meena. | — | Same phone. Meena's family. |
 | 1:58–2:08 | Text box fills, then the red **Danger: go now** answer. | Gboard mic or the app mic. | bahut tez sir dard aur dhundhla dikh raha hai, 7 mahine pregnant | Severe headache, blurred vision, seven months. |
 | 2:08–2:14 | **Yeh khatre ka lakshan ho sakta hai. Abhi PHC ya hospital jaayein. Ambulance ke liye 108 call karein.** Big red **Call 108** button. | None. Hold. | — | Not a diagnosis. PHC or 108 now. |
 | 2:14–2:22 | Green **Advice**: the iron (IFA) answer, with its source line. Status: **Answered by AshaVaani**. | Speak the next line in the same box, then **Send**. | loha ki goli khane ka tarika | A routine question gets a written answer. The ASHA is not called. |
-| 2:22–2:28 | ASHA home. **Patient inbox** shows Meena, **Emergency**, and the headache line. | Tap **ASHA**. | — | Only the danger sign reached the ASHA. |
+| 2:22–2:28 | ASHA home. The red **Need you now** box shows Meena and the headache line. | Scroll to the bottom, tap **ASHA**. | — | Only the danger sign reached the ASHA. |
 | 2:28–2:34 | Home. DEMO DATA banner. | None. | — | Speak it once. Sync when the signal comes back. |
 
 ## Exact lines

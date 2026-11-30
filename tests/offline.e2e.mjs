@@ -82,6 +82,8 @@ const inboxNow = await page.locator("#inbox-now").innerText()
 await page.goto(base + "/supervisor", { waitUntil: "domcontentloaded" })
 const supervisorEsc = await page.locator("#supervisor-escalations").innerText()
 await page.goto(base + "/patient", { waitUntil: "domcontentloaded" })
+// Online, typing is folded under "Type instead" so the mic leads.
+if (!(await page.locator("#patient-transcript").isVisible())) await page.click("#patient-dashboard summary")
 await page.fill("#patient-transcript", "loha ki goli khane ka tarika")
 await page.click("#patient-send")
 await page.waitForSelector("#answer.level-self_care")

@@ -68,7 +68,7 @@ export const TOPICS: Topic[] = [
     keywords: ["pregnancy food", "what to eat", "kya khaye", "garbh mein khana", "poshaka aahara", "enu tinnuvudu", "nutrition in pregnancy", "ಆಹಾರ"],
     title: "Food in pregnancy",
     audience: ["pregnant"],
-    match: /(kya khaun|kya khana|khana kya|diet|food|nutrition|khaana|ahaara|enu tinnabeku|oota)/,
+    match: /(kya khaun|kya khana|khana kya|diet|food|nutrition|what (should i|to) eat|khaana|ahaara|enu tinnabeku|oota)/,
     reply: {
       hi: "Roz ek baar zyada khana khayein. Dal, hari patte wali sabzi, doodh ya dahi, mausam ke phal, aur agar khaati hain to anda. Din bhar paani piyein aur aaram karein. Sharab aur tambaku bilkul nahi.",
       kn: "Dinakke ondu hechchu oota maadi. Bele, soppu tarakaari, haalu athava mosaru, hannu, mattu tinnuvavaraadare motte. Dinavidi neeru kudiyiri mattu vishraanti tagolli. Madya mattu tambaaku beda.",
@@ -133,7 +133,7 @@ export const TOPICS: Topic[] = [
     keywords: ["breastfeeding", "breast milk", "stanpan", "skin to skin", "doodh pilana", "edahalu", "newborn warmth", "ಎದೆಹಾಲು"],
     title: "Breastfeeding",
     audience: ["postnatal", "child"],
-    match: /(doodh pila|stanpan|breastfeed|breast feed|feeding|maa ka doodh|ghutti|shahad|honey|edehaalu|haalu kudisu)/,
+    match: /(doodh pila|doodh .{0,20}pila|stanpan|breastfeed|breast feed|feeding|maa ka doodh|ghutti|shahad|honey|edehaalu|haalu kudisu)/,
     reply: {
       hi: "Pehle chhe mahine sirf maa ka doodh pilayein: paani, shahad, ghutti ya bahar ka doodh nahi. Din-raat mein 8 se 12 baar, dono taraf se pilayein. Bachcha doodh na piye to yeh khatre ka lakshan hai, turant ASHA ko batayein.",
       kn: "Modala aaru tingalu kevala edehaalu maatra: neeru, jenu, ghutti athava horagina haalu beda. Hagalu-raatri 8 rinda 12 baari, eraDu kaDeyinda kudisi. Magu haalu kudiyadiddare adu apaayada lakshana, takshana ASHA avarige tilisi.",
