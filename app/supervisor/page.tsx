@@ -1,4 +1,4 @@
-import { lastSyncAt, listSyncedToday } from "@/lib/server/store"
+import { lastSyncAt, listEscalations, listSyncedToday } from "@/lib/server/store"
 import { DEMO_VILLAGE } from "@/lib/households"
 import { REFER_TO_PHC } from "@/lib/risk"
 
@@ -22,6 +22,9 @@ export default async function SupervisorPage({
     return true
   })
   const flaggedCount = all.filter((visit) => visit.high_risk).length
+  const start = new Date()
+  start.setHours(0, 0, 0, 0)
+  const escalations = listEscalations().filter((row) => row.created_at >= start.toISOString())
   const params = new URLSearchParams()
   if (flaggedOnly) params.set("flagged", "1")
   if (type) params.set("type", type)
@@ -69,6 +72,20 @@ export default async function SupervisorPage({
                 {visit.worker} · {visit.visit_type}{visit.ward ? ` · ward ${visit.ward}` : ""} · {new Date(visit.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
               </div>
               {visit.complaints ? <div className="meta">{visit.complaints}</div> : null}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="panel" id="supervisor-escalations">
+        <h2>Patient escalations</h2>
+        {escalations.length === 0 ? <p className="fine">No escalations today.</p> : null}
+        <ul className="visits">
+          {escalations.map((row) => (
+            <li key={row.id}>
+              <strong>{row.household_name}</strong>
+              <span className="tag">{row.kind === "red_flag" ? "Red flag" : "Unclear"}</span>
+              <div className="meta">{row.status} · {row.transcript}</div>
+              {row.reasons.length > 0 ? <div className="meta">{row.reasons.join(", ")}</div> : null}
             </li>
           ))}
         </ul>

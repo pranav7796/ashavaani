@@ -29,7 +29,7 @@ const COMPLAINTS: { label: string; re: RegExp }[] = [
   { label: "fever", re: /\b(bukhaar|bukhar|fever|jwara|jwar)\b/ },
   { label: "bleeding", re: /\b(bleeding|khoon|khun|rakta)\b/ },
   { label: "convulsions", re: /\b(convulsion|convulsions|mirgi|fits|fit)\b|(?<!ka )(?<!ke )\b(daura|daure)\b/ },
-  { label: "blurred vision", re: /(blurred vision|blurred|dheere dikhai|dikhai nahi|kannu malagilla)/ },
+  { label: "blurred vision", re: /(blurred vision|blurred|dheere dikhai|dhundhla|dhundla|dikhai nahi|kannu malagilla)/ },
   { label: "not feeding", re: /(not feeding|doodh nahi|haal nahi|feeding nahi|haalu kuduvudilla)/ },
   { label: "fast breathing", re: /(fast breathing|tez saans|saans tez|vegavaagi usir)/ },
   {

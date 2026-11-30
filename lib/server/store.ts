@@ -1,6 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { formatComplaints } from "../complaints"
+import type { Escalation } from "../escalation"
 import type { SavedVisit } from "../types"
 
 export type StoredVisit = {
@@ -29,6 +30,7 @@ type SqliteDb = {
 
 let database: SqliteDb | null = null
 let memory: Map<string, StoredVisit> | null = null
+let memoryEsc: Map<string, Escalation> | null = null
 
 function onVercel(): boolean {
   return Boolean(process.env["VERCEL"])
@@ -59,6 +61,17 @@ function openSqlite(): SqliteDb | null {
         risk_message TEXT NOT NULL,
         reasons TEXT NOT NULL,
         payload TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS escalations (
+        id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        household_id TEXT NOT NULL,
+        household_name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        reasons TEXT NOT NULL,
+        status TEXT NOT NULL,
+        transcript TEXT NOT NULL,
+        payload TEXT NOT NULL
       )
     `)
     return next
@@ -70,7 +83,10 @@ function openSqlite(): SqliteDb | null {
 function ready(): void {
   if (database || memory) return
   database = openSqlite()
-  if (!database) memory = new Map()
+  if (!database) {
+    memory = new Map()
+    memoryEsc = new Map()
+  }
 }
 
 function rowFrom(visit: SavedVisit): StoredVisit {
@@ -137,6 +153,77 @@ export function deleteAllVisits(): void {
     return
   }
   database!.prepare("DELETE FROM visits").run()
+}
+
+export function upsertEscalations(rows: Escalation[]): string[] {
+  ready()
+  const ids: string[] = []
+  if (memoryEsc) {
+    for (const row of rows) {
+      memoryEsc.set(row.id, row)
+      ids.push(row.id)
+    }
+    return ids
+  }
+  const statement = database!.prepare(`
+    INSERT INTO escalations (
+      id, created_at, household_id, household_name, kind, reasons, status, transcript, payload
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      created_at = excluded.created_at,
+      household_id = excluded.household_id,
+      household_name = excluded.household_name,
+      kind = excluded.kind,
+      reasons = excluded.reasons,
+      status = excluded.status,
+      transcript = excluded.transcript,
+      payload = excluded.payload
+  `)
+  for (const row of rows) {
+    statement.run(
+      row.id,
+      row.created_at,
+      row.household_id,
+      row.household_name,
+      row.kind,
+      JSON.stringify(row.reasons),
+      row.status,
+      row.transcript,
+      JSON.stringify(row),
+    )
+    ids.push(row.id)
+  }
+  return ids
+}
+
+export function listEscalations(): Escalation[] {
+  ready()
+  if (memoryEsc) {
+    return [...memoryEsc.values()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+  }
+  const rows = database!.prepare(
+    "SELECT payload FROM escalations ORDER BY created_at DESC",
+  ).all() as Array<{ payload?: string }>
+  const parsed: Escalation[] = []
+  for (const row of rows) {
+    if (!row.payload) continue
+    try {
+      parsed.push(JSON.parse(row.payload) as Escalation)
+    } catch {
+      /* skip a bad row */
+    }
+  }
+  return parsed
+}
+
+export function deleteAllEscalations(): void {
+  ready()
+  if (memoryEsc) {
+    memoryEsc.clear()
+    return
+  }
+  database!.prepare("DELETE FROM escalations").run()
 }
 
 export function listSyncedToday(): StoredVisit[] {

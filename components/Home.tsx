@@ -1,8 +1,11 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { ModeSwitch } from "@/components/ModeSwitch"
 import { formatComplaints } from "@/lib/complaints"
-import { listPending, listToday, markSynced, saveVisit } from "@/lib/db"
+import { listEscalations, listPending, listToday, markSynced, patchEscalation, saveVisit } from "@/lib/db"
+import type { Escalation } from "@/lib/escalation"
+import { syncEscalations } from "@/lib/sync-escalations"
 import { extractWithRules } from "@/lib/extract/rules"
 import { fhirBundle } from "@/lib/fhir"
 import { dueHouseholds, dueNames } from "@/lib/due"
@@ -50,6 +53,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const [error, setError] = useState("")
   const [savedNote, setSavedNote] = useState("")
   const [pending, setPending] = useState(0)
+  const [escalations, setEscalations] = useState<Escalation[]>([])
   const [online, setOnline] = useState(true)
   const [syncedToast, setSyncedToast] = useState(false)
   const stopRef = useRef<(() => void) | null>(null)
@@ -88,6 +92,8 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       if (!navigator.onLine) {
         const waiting = await listPending().catch(() => [])
         if (!stop && revision.current === seen) setPending(waiting.length)
+        const rows = await listEscalations().catch(() => [])
+        if (!stop) setEscalations(rows)
         return
       }
       syncing = true
@@ -95,28 +101,38 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
         const waiting = await listPending()
         if (waiting.length === 0) {
           if (!stop && revision.current === seen) setPending(0)
-          return
+        } else {
+          const response = await fetch("/api/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ visits: waiting }),
+            signal: AbortSignal.timeout(8000),
+          })
+          if (response.ok) {
+            const data = (await response.json()) as { ids?: string[] }
+            await markSynced(data.ids ?? [])
+            if (!stop && revision.current === seen) {
+              const left = (await listPending()).length
+              setPending(left)
+              setVisits(await listToday())
+              if (left === 0) setSyncedToast(true)
+            }
+          }
         }
-        const response = await fetch("/api/sync", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ visits: waiting }),
-          signal: AbortSignal.timeout(8000),
-        })
-        if (!response.ok) return
-        const data = (await response.json()) as { ids?: string[] }
-        await markSynced(data.ids ?? [])
-        if (stop || revision.current !== seen) return
-        const left = (await listPending()).length
-        setPending(left)
-        setVisits(await listToday())
-        if (left === 0) setSyncedToast(true)
       } catch {
         const waiting = await listPending().catch(() => [])
         if (!stop && revision.current === seen) setPending(waiting.length)
       } finally {
         syncing = false
       }
+      if (stop) return
+      try {
+        await syncEscalations()
+      } catch {
+        /* escalation sync must not change the visit badge */
+      }
+      const rows = await listEscalations().catch(() => [])
+      if (!stop) setEscalations(rows)
     }
     void syncNow()
     const onOnline = () => {
@@ -367,6 +383,26 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   const dueRows = ordered.filter((row) => row.kind === "today" || row.kind === "overdue")
   const household = allHouseholds.find((item) => item.id === householdId) ?? ordered[0]?.household ?? HOUSEHOLDS[0]
   const fields: VisitFields | null = card?.fields ?? null
+  const unseenEscalations = escalations.filter((item) => item.status !== "seen")
+
+  async function markSeen(id: string) {
+    await patchEscalation(id, { status: "seen", synced: false })
+    setEscalations(await listEscalations())
+    try {
+      await syncEscalations()
+      setEscalations(await listEscalations())
+    } catch {
+      /* stays queued until the next sync */
+    }
+  }
+
+  function startFromEscalation(id: string) {
+    setHouseholdId(id)
+    setCard(null)
+    setUtterances([])
+    setSavedNote("")
+    window.setTimeout(() => document.getElementById("transcript")?.focus(), 0)
+  }
 
   function chooseLang(lang: UiLang) {
     setUiLang(lang)
@@ -429,6 +465,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
       </header>
 
       <div className="banner">DEMO DATA — fictional households, not real patients. No Aadhaar. {DEMO_VILLAGE}</div>
+      <ModeSwitch current="asha" />
       <div className="row" id="language-switch">
         <button type="button" id="lang-hi" className={uiLang === "hi" ? "lang on" : "lang"} onClick={() => chooseLang("hi")}>हिंदी</button>
         <button type="button" id="lang-kn" className={uiLang === "kn" ? "lang on" : "lang"} onClick={() => chooseLang("kn")}>ಕನ್ನಡ</button>
@@ -481,6 +518,35 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
               >
                 {row.household.name.split(" ")[0]} · {row.kind} · {row.next}
               </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="panel" id="escalation-queue">
+        <h2>
+          Patient requests & escalations{" "}
+          {unseenEscalations.length > 0 ? <span className="badge" id="escalation-badge">{unseenEscalations.length}</span> : null}
+        </h2>
+        {unseenEscalations.length > 0 ? (
+          <p className="error" id="asha-notify">
+            {unseenEscalations.length} patient escalation{unseenEscalations.length === 1 ? "" : "s"}
+          </p>
+        ) : null}
+        {escalations.length === 0 ? <p className="fine">No patient escalations.</p> : null}
+        <ul className="visits">
+          {escalations.map((item) => (
+            <li key={item.id}>
+              <strong>{item.household_name}</strong>
+              <span className="tag">{item.kind === "red_flag" ? "Red flag" : "Unclear"}</span>
+              <span className="meta"> {item.status}</span>
+              <div className="meta">{item.transcript}</div>
+              <div className="row">
+                {item.status !== "seen" ? (
+                  <button type="button" className="ghost" onClick={() => void markSeen(item.id)}>Mark seen</button>
+                ) : null}
+                <button type="button" className="ghost" onClick={() => startFromEscalation(item.household_id)}>Start visit</button>
+              </div>
             </li>
           ))}
         </ul>

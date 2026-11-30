@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { clearLocalVisits } from "@/lib/db"
+import { ModeSwitch } from "@/components/ModeSwitch"
+import { clearEscalations, clearLocalVisits, clearSavedCards } from "@/lib/db"
 import { loadUiLang, saveUiLang, STRINGS, type UiLang } from "@/lib/i18n"
 
 export default function SettingsPage() {
@@ -24,6 +25,8 @@ export default function SettingsPage() {
   async function resetDemo() {
     try {
       await clearLocalVisits()
+      await clearEscalations()
+      await clearSavedCards()
       if (navigator.onLine) {
         await fetch("/api/demo/reset", { method: "POST" })
         await new Promise((resolve) => window.setTimeout(resolve, 400))
@@ -41,6 +44,7 @@ export default function SettingsPage() {
         <h1>{copy.settings}</h1>
         <p><a href="/">AshaVaani</a></p>
       </header>
+      <ModeSwitch current="asha" />
       <div className="row" id="language-switch">
         <button type="button" id="lang-hi" className={uiLang === "hi" ? "lang on" : "lang"} onClick={() => chooseLang("hi")}>हिंदी</button>
         <button type="button" id="lang-kn" className={uiLang === "kn" ? "lang on" : "lang"} onClick={() => chooseLang("kn")}>ಕನ್ನಡ</button>

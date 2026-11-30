@@ -124,6 +124,7 @@ textarea { min-height: 96px; resize: vertical; }
 }
 
 .lang.on { background: var(--ink); color: white; border-color: var(--ink); }
+a.lang { text-decoration: none; display: inline-flex; align-items: center; color: inherit; }
 
 .mic {
   width: 100%;

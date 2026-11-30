@@ -1,6 +1,6 @@
 # AshaVaani
 
-Voice-first field register for ASHA and ANM workers. Speak a home visit in Hindi, Kannada, or mixed speech. The app fills a visit card, reads it back, and saves it on the phone.
+Two demo modes on one phone. **ASHA** is the field register: speak a home visit in Hindi, Kannada, or mixed speech, fill a visit card, read it back, and save it. **Patient / family** is a thin demo on top of the same checklist. A full patient app = phase 2.
 
 Hackathon demo for “India Runs on Voice” (healthcare access).
 
@@ -31,6 +31,14 @@ The Hindi read-back includes **Refer** via “Aaj ANM ya PHC ko refer karein. Sa
 One tap switches Hindi, Kannada, and English. The choice is remembered. Read-back follows the language of the utterance. “kitne visit pending hain?” speaks the pending count. On a flagged saved visit, **Share** uses the phone share sheet, or WhatsApp, and drops any run of 10 digits. **Download FHIR-like JSON** saves a small Bundle labelled for a future ABDM sandbox. It is not a validated FHIR document.
 
 `docker compose up` builds the image the first time. Synced visits are stored in SQLite on the `ashavaani-data` volume, so they are still there after a restart.
+
+## Modes
+
+**ASHA** (home, `/`) is the register: due list, visit card, checklist, offline save, and sync. **Patient / family** (`/patient`) lets a demo household — Meena, Radha, Kamala, or Ramesh — speak or type. No login, no Aadhaar, no phone number. Switch with the chips on the first screen or in Settings. A full patient app = phase 2. This build is the demo slice only.
+
+Typed or spoken text in patient mode is checked only against the same danger-sign checklist. A match, or anything unclear, shows one fixed line: “Your ASHA has been notified. If severe, go to PHC / call 108 now.” Routine questions open a fixed card from `lib/info-cards.json` (version on the file). Cards are Hindi, Kannada, and English, cite NHM, MoHFW, WHO, or NTEP, and say “Approved demo content - reviewed list, not medical advice.” Patient mode does not call the LLM.
+
+Escalations sit on the phone and sync through `/api/sync`. The ASHA home queue lists them. **Mark seen** or **Start visit**. The supervisor page lists them too.
 
 ## Features
 
