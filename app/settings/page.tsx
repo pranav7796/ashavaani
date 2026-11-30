@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { ModeSwitch } from "@/components/ModeSwitch"
+import { applyLargeText } from "@/lib/display"
 import { clearEscalations, clearLocalVisits, clearSavedCards } from "@/lib/db"
 import { loadUiLang, saveUiLang, STRINGS, type UiLang } from "@/lib/i18n"
 
@@ -14,6 +15,7 @@ export default function SettingsPage() {
     setUiLang(loadUiLang())
     setLarge(window.localStorage.getItem("ashavaani-large") === "1")
     setSlow(window.localStorage.getItem("ashavaani-speed") === "slow")
+    applyLargeText()
   }, [])
   const copy = STRINGS[uiLang]
 
