@@ -49,7 +49,7 @@ function Item({ query, actions }: { query: PatientQuery; actions: React.ReactNod
 }
 
 export default async function InboxPage() {
-  const all = listQueries({ since: new Date(Date.now() - 7 * 86400000).toISOString() })
+  const all = await listQueries({ since: new Date(Date.now() - 7 * 86400000).toISOString() })
   const open = all.filter((query) => query.status === "open")
   const now = open.filter((query) => query.triage.notify === "now")
   const week = open.filter((query) => query.triage.notify === "this_week")

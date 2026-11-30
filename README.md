@@ -84,6 +84,9 @@ Copy `.env.example` to `.env` only for the optional pieces. `.env` is gitignored
 | `GNANI_API_KEY` | Gnani speech-to-text and text-to-speech, called only from server routes. Without it, the screen says browser voice is in use. Browser speech needs a network. |
 | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | One OpenAI-compatible call that fills the card. `LLM_BASE_URL` is the API root, for example `https://api.openai.com/v1`. Without a key, the built-in parser handles romanized Hindi and Kannada. |
 | `SARVAM_API_KEY` | Reserved. Not used yet. |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Optional shared database for Vercel. Without them, the server keeps using the local SQLite file. |
+
+On Vercel, set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` so every serverless instance reads the same visits and patient questions. Docker does not need them: `docker compose up` with no `.env` still stores SQLite on the `ashavaani-data` volume. The supervisor note about sync data resetting is hidden once Turso is configured.
 
 ## Offline
 
@@ -97,7 +100,7 @@ The shot list for a short recording is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT
 
 ## Architecture
 
-Next.js PWA. Voice goes through a small server provider interface (`lib/voice`): Gnani when `GNANI_API_KEY` is set, otherwise the browser Web Speech API. One extract function uses the LLM when `LLM_API_KEY` is set, otherwise the rules parser. Visits sit in IndexedDB on the phone (`synced: false`) and upsert by id into SQLite. Docker keeps that file on a volume. On Vercel the file is `/tmp/ashavaani.db`, or an in-memory list if SQLite will not load, so a live deploy can drop server visits. Run Docker when the sync list should persist.
+Next.js PWA. Voice goes through a small server provider interface (`lib/voice`): Gnani when `GNANI_API_KEY` is set, otherwise the browser Web Speech API. One extract function uses the LLM when `LLM_API_KEY` is set, otherwise the rules parser. Visits sit in IndexedDB on the phone (`synced: false`) and upsert by id into SQLite. Docker keeps that file on a volume. On Vercel the file is `/tmp/ashavaani.db`, or an in-memory list if SQLite will not load, unless `TURSO_DATABASE_URL` is set. With Turso, every instance shares one database. Without it, a live deploy can drop server visits.
 
 ## Swap the voice provider
 
@@ -105,4 +108,4 @@ STT and TTS for Gnani live in `lib/voice/gnani.ts` and match the `ServerVoicePro
 
 ## Vercel
 
-Pranav imports the repo himself. Framework preset: **Next.js**. No env vars are required. Optional: `GNANI_API_KEY`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `SARVAM_API_KEY`. The supervisor page says that server sync data on the live demo may reset.
+Pranav imports the repo himself. Framework preset: **Next.js**. No env vars are required. Optional: `GNANI_API_KEY`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `SARVAM_API_KEY`. For a shared server database set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Without those, the supervisor page says that server sync data on the live demo may reset.

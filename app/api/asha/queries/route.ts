@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic"
 
 /** Open counts and the newest urgent questions, for the ASHA home screen. */
 export async function GET() {
-  const open = listQueries({ since: new Date(Date.now() - 7 * 86400000).toISOString() }).filter((query) => query.status === "open")
+  const open = (await listQueries({ since: new Date(Date.now() - 7 * 86400000).toISOString() })).filter((query) => query.status === "open")
   const now = open.filter((query) => query.triage.notify === "now")
   return Response.json({
     now: now.length,
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const id = String(form?.get("id") ?? "")
   const action = String(form?.get("action") ?? "")
   const status: Record<string, QueryStatus> = { seen: "seen", resolve: "resolved", reopen: "open" }
-  if (id && action === "escalate") updateQuery(id, { escalate: true })
-  else if (id && status[action]) updateQuery(id, { status: status[action] })
+  if (id && action === "escalate") await updateQuery(id, { escalate: true })
+  else if (id && status[action]) await updateQuery(id, { status: status[action] })
   return Response.redirect(new URL("/inbox", request.url), 303)
 }

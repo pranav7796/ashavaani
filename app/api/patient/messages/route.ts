@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic"
 export async function GET(request: Request) {
   const householdId = new URL(request.url).searchParams.get("household_id") || ""
   if (!householdById(householdId)) return Response.json({ message: "Unknown household" }, { status: 400 })
-  return Response.json({ queries: listQueries({ householdId, limit: 30 }) })
+  return Response.json({ queries: await listQueries({ householdId, limit: 30 }) })
 }
 
 export async function POST(request: Request) {
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   if (!text) return Response.json({ message: "Empty message" }, { status: 400 })
   const id = typeof body?.id === "string" && /^[\w-]{8,64}$/.test(body.id) ? body.id : crypto.randomUUID()
   // A resend of a message already stored keeps the ASHA's status on it.
-  const existing = getQuery(id)
+  const existing = await getQuery(id)
   if (existing) return Response.json({ query: existing })
   const lang: UiLang = body?.lang === "kn" || body?.lang === "en" ? body.lang : "hi"
   const createdAt =
@@ -46,6 +46,6 @@ export async function POST(request: Request) {
     triage: await triage({ text, household, lang }),
     status: "open",
   }
-  upsertQuery(query)
+  await upsertQuery(query)
   return Response.json({ query })
 }
