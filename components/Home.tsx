@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { ModeSwitch } from "@/components/ModeSwitch"
 import { formatComplaints } from "@/lib/complaints"
 import { listEscalations, listPending, listToday, markSynced, patchEscalation, saveVisit } from "@/lib/db"
+import { applyLargeText } from "@/lib/display"
 import type { Escalation } from "@/lib/escalation"
 import { syncEscalations } from "@/lib/sync-escalations"
 import { extractWithRules } from "@/lib/extract/rules"
@@ -65,7 +66,7 @@ export default function Home({ gnaniConfigured }: { gnaniConfigured: boolean }) 
   useEffect(() => {
     const stored = loadUiLang()
     setUiLang(stored)
-    if (window.localStorage.getItem("ashavaani-large") === "1") document.documentElement.dataset.large = "1"
+    applyLargeText()
     if (!browserSttSupported() && !gnaniConfigured) setNoMic(true)
     const savedHouses = window.localStorage.getItem("ashavaani-households")
     if (savedHouses) {
