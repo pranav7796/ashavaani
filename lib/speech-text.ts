@@ -12,6 +12,19 @@ const PHRASES: [string, string][] = [
   ["ठीक है", " theek hai "],
   ["हो गया", " ho gaya "],
   ["नहीं", " nahi "],
+  ["एक सौ पचास", " 150 "],
+  ["महीने", " mahine "],
+  ["महिने", " mahine "],
+  ["महीना", " mahina "],
+  ["महिना", " mahina "],
+  ["प्रेग्नेंट", " pregnant "],
+  ["प्रेगनेंट", " pregnant "],
+  ["गर्भवती", " pregnant "],
+  ["पचास", " pachas "],
+  ["बाय", " by "],
+  ["सौ", " sau "],
+  ["एक", " ek "],
+  ["छह", " chhe "],
   ["बीपी", " bp "],
   ["वजन", " weight "],
   ["किलो", " kilo "],
@@ -53,8 +66,14 @@ const PHRASES: [string, string][] = [
   ["ಎಷ್ಟು", " eshtu "],
 ]
 
+const DEVANAGARI_DIGITS = "०१२३४५६७८९"
+
+function foldDigits(raw: string): string {
+  return raw.replace(/[०-९]/g, (digit) => String(DEVANAGARI_DIGITS.indexOf(digit)))
+}
+
 export function normalizeSpeech(raw: string): string {
-  let text = ` ${raw.trim()} `
+  let text = ` ${foldDigits(raw).trim()} `
   for (const [from, to] of PHRASES) text = text.split(from).join(to)
   text = text.toLowerCase()
   text = text.replace(/(\d)\s*\/\s*(\d)/g, "$1 by $2")

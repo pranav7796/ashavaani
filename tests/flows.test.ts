@@ -44,6 +44,25 @@ test("Kannada visit reads back in Kannada", () => {
   assert.match(card.readback, /tuka 62 kg/)
 })
 
+test("Hindi sample visit fills the same card in Latin and Devanagari", () => {
+  const lines = [
+    "BP 150 by 100, 6 mahine pregnant, pair mein sujan",
+    "बीपी 150 बाय 100, 6 महीने प्रेग्नेंट, पैर में सूजन",
+    "बीपी १५० बाय १००, ६ महीने प्रेग्नेंट, पैर में सूजन",
+  ]
+  for (const line of lines) {
+    const card = extractWithRules({ transcript: line, household: meena })
+    assert.equal(card.language, "hi", line)
+    assert.equal(card.fields.bp_systolic, 150, line)
+    assert.equal(card.fields.bp_diastolic, 100, line)
+    assert.equal(card.fields.pregnancy_week, 24, line)
+    assert.equal(card.high_risk.flag, true, line)
+    assert.ok(card.high_risk.reasons.some((reason) => reason.includes("140/90")), line)
+    assert.ok(card.high_risk.reasons.some((reason) => reason.includes("Swelling")), line)
+    assert.match(card.readback, /Sahi hai\?$/, line)
+  }
+})
+
 test("six months pregnant with BP 150 and swelling is high risk", () => {
   const card = extractWithRules({
     transcript: "BP 150 by 100, 6 months pregnant, swelling",
